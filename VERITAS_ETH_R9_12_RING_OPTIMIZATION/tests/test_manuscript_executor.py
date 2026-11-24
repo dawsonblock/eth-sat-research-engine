@@ -167,3 +167,14 @@ def test_connected_source_executor_uses_exact_leaf_rule_and_fails_closed():
     assert [row[0] for row in result['result']]==expected
     refused=contract(net,s=2,precision=3,ell=2,size_constant=2,limits=Limits(max_work=1))
     assert refused['status']=='INCONCLUSIVE_RESOURCE_LIMIT' and 'result' not in refused
+
+
+def test_stronger_crossing_weight_keeps_exact_point_contraction():
+    network, layout, point = packet_example()
+    b = budget()
+    ring = Ring(point.precision, point.f, point.ell, b)
+    domain = Domain(layout, point, b, strong_weights=True)
+    assert domain.first_weight == 3
+    assert sum(1 for _ in domain.tuples()) == domain.count() < Domain(layout, point, b).count()
+    assert point_contraction(network, layout, domain, ring, lambda graph, p:
+        direct(graph, Ring(p, point.f, point.ell, b)), require_bounds=False) == independent_half_edges(network, point)

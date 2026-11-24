@@ -31,6 +31,17 @@ def functional(node,nodes,alpha,degree,budget):
     return tuple(weights)
 
 
+def full_jet_loss(M, a, u, i):
+    """Maximum denominator valuation over the complete scaled jet at level i."""
+    if not 0 <= i < u <= min(a, M):
+        raise ValueError("inadmissible tapered node")
+    n = a - i
+    k = u - i
+    h = (3*M + u - 1) // u
+    outer_loss = h * (6 * 2**n - (2*k + 6) * 2**(n-k) - k*(n+2))
+    return outer_loss + (h*k - 1)*(n+1)
+
+
 def evaluate_scalar(polynomial,x,ring):
     out=ring.zero_scalar
     for c in reversed(polynomial):out=ring.scalar_add(ring.scalar_mul(out,x),c)
@@ -71,18 +82,22 @@ def recover(M,a,u,target_ring,evaluate_point,*,experimental_precision=False):
     nodes=tuple(hermite_nodes(M,a,u,target_ring.p))
     if sum(n.multiplicity for n in nodes)<=degree:raise ArithmeticError('insufficient Hermite multiplicity')
     if experimental_precision:
-        # Explicit finite-experiment policy only. Each supplied local value is
-        # known modulo 2**p_t. These rational linear-functional coefficients
-        # prove p_t >= root_p + max v2(denominator) is sufficient for F(0).
-        # Multiplicities, interpolation degree and every node stay unchanged.
-        nodes=tuple(replace(node,precision=target_ring.p+max(
-            (w.denominator & -w.denominator).bit_length()-1
-            for w in functional(node,nodes,2*L,degree,budget))) for node in nodes)
+        # The full jet fits the interpolation degree: for a=1, u=1 and
+        # q_t<=3M. For a>=2, q_t<=4M and the degree is at least 7M.
+        # The last scaled-jet weight attains the guard exactly.
+        nodes = tuple(replace(node, precision=target_ring.p +
+                              full_jet_loss(M, a, u, node.valuation)) for node in nodes)
     totals=[[Fraction(0) for _ in range(target_ring.e)] for _ in range(target_ring.ell)]
     for node in nodes:
         weights=functional(node,nodes,2*L,degree,budget)
+        guard = full_jet_loss(M, a, u, node.valuation)
+        if len(weights) == node.multiplicity:
+            denominator = weights[-1].denominator
+            if (denominator & -denominator).bit_length() - 1 != guard:
+                raise ArithmeticError('last scaled jet does not attain the exact loss')
         for weight in weights:
             loss=(weight.denominator&-weight.denominator).bit_length()-1
+            if loss > guard:raise ArithmeticError('scaled jet exceeds the exact loss')
             if node.precision<target_ring.p+loss:raise ArithmeticError('tapered precision is insufficient')
         ring=Ring(node.precision,target_ring.f,target_ring.ell,budget)
         polynomial=interpolate_values(degree,ring,lambda z:evaluate_point(node,z,ring))

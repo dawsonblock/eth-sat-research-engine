@@ -57,5 +57,6 @@ class Kernel:
         unit=r.scalar_add(r.scalar(d//(1 << v)),r.scalar_mul(r.scalar((2*q.L) >> v),q.zeta))
         ratio=r.scalar_mul(r.scalar(1 << (i+1-v)),r.inverse(unit))
         value=r.scalar_mul(self.value(x,y0),r.scalar_pow(ratio,b))
-        if r.valuation(value)<min(r.p,b+1):raise ArithmeticError('mode valuation bound failed')
+        crossing_weight = q.L.bit_length() - i + b
+        if r.valuation(value)<min(r.p,crossing_weight):raise ArithmeticError('mode valuation bound failed')
         return value

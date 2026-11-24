@@ -20,7 +20,7 @@ unit", in the form `IsUnit (o + 2r)` for odd integers `o`.
   and `1 - ρ j` is a unit.
 * `crossing_mode_expansion`: together with `geometric_mode_expansion`,
   `W_{xy}(T) = 𝒞(T)/(𝒞'(0)(T - (y - x)))` expands in modes `b` with
-  coefficients divisible by `2^(b+1)` and remainder divisible by `2^N`.
+  coefficients divisible by `2^(a+1-i+b)` and remainder divisible by `2^(N+1)`.
 -/
 
 open Finset
@@ -297,7 +297,7 @@ theorem crossing_mode_expansion (hR : OddUnits R) {K n n₀ m₀ i : ℕ} (hn : 
         (shifted K n m₀ z - 2 ^ (i + 1) * j)) = ∏ m ∈ range (2 ^ K), shifted K n m z ∧
       (2 : R) ^ (K - i) ∣ c ∧
       (∃ r, W = ∑ b ∈ range N, c * ρ ^ b * j ^ b + 2 ^ (N + 1) * r) ∧
-      ∀ b, (2 : R) ^ (b + 1) ∣ c * ρ ^ b := by
+      ∀ b, (2 : R) ^ (K - i + b) ∣ c * ρ ^ b := by
   obtain ⟨c, hc, hcC⟩ := first_fraction hR hn hn₀ hm₀ hne z
   obtain ⟨ρ, hρ2, hρ, hunit⟩ := ratio_even hR (Ne.symm hne) (by omega) hvi hiK z
   obtain ⟨u, hu⟩ := hunit j
@@ -305,7 +305,10 @@ theorem crossing_mode_expansion (hR : OddUnits R) {K n n₀ m₀ i : ℕ} (hn : 
   have hc2 : (2 : R) ∣ c := (dvd_pow_self 2 (by omega)).trans hc'
   have hv : (1 - ρ * j) * ((u⁻¹ : Rˣ) : R) = 1 := by rw [← hu, Units.mul_inv]
   obtain ⟨hexp, hcoef⟩ := geometric_mode_expansion N hv rfl hc2 hρ2
-  refine ⟨c * ((u⁻¹ : Rˣ) : R), c, ρ, ?_, hc', hexp, hcoef⟩
+  refine ⟨c * ((u⁻¹ : Rˣ) : R), c, ρ, ?_, hc', hexp, fun b => ?_⟩
+  swap
+  · rw [pow_add]
+    exact mul_dvd_mul hc' (pow_dvd_pow_of_dvd hρ2 b)
   set Cp : R := (((∏ m ∈ (range (2 ^ K)).erase n₀, ((n₀ : ℤ) - m)) : ℤ) : R)
   have : shifted K n m₀ z - 2 ^ (i + 1) * j = shifted K n m₀ z * (1 - ρ * j) := by
     rw [← hρ]; ring
@@ -327,7 +330,7 @@ theorem crossing_entry_expansion (hR : OddUnits R) {a i n n₀ x y₀ : ℕ} {k 
           ∏ m ∈ range (2 ^ (a + 1)), shifted (a + 1) n m z ∧
       (2 : R) ^ (a + 1 - i) ∣ c ∧
       (∃ r, W = ∑ b ∈ range N, c * ρ ^ b * j ^ b + 2 ^ (N + 1) * r) ∧
-      ∀ b, (2 : R) ^ (b + 1) ∣ c * ρ ^ b := by
+      ∀ b, (2 : R) ^ (a + 1 - i + b) ∣ c * ρ ^ b := by
   have hyL : 2 ^ (i + 1) ≤ 2 ^ a := Nat.pow_le_pow_right (by norm_num) hia
   have hpow : 2 ^ (a + 1) = 2 * 2 ^ a := by ring
   have hd : (n : ℤ) - ((y₀ + 2 ^ a - x : ℕ) : ℤ) = 2 ^ i * (2 * k + 1) - y₀ + x := by

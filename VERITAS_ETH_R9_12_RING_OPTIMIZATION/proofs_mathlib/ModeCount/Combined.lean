@@ -18,16 +18,16 @@ namespace ModeCount
 variable {α β K : Type*} [Fintype α] [Fintype β] [Fintype K] [DecidableEq α] [DecidableEq β]
   [DecidableEq K]
 
-theorem active_node_bounds (E : Finset (α × β)) [Nonempty K] {Δ a' u i Dt p h A : ℕ}
-    (hrow : ∀ x, (E.filter fun e => e.1 = x).card ≤ Δ)
-    (hcol : ∀ y, (E.filter fun e => e.2 = y).card ≤ Δ)
+theorem active_node_bounds {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) [Nonempty K] {Δ a' u i Dt p h A : ℕ}
+    (hrow : ∀ x, (E.filter fun e => (G.row e) = x).card ≤ Δ)
+    (hcol : ∀ y, (E.filter fun e => (G.col e) = y).card ≤ Δ)
     (hM1 : 2 * (Fintype.card K ^ 2) ^ 2 * Δ ≤ E.card)
     (hM2 : 2 ^ (a' + 2 * u) * Fintype.card K ^ 2 ≤ E.card) (hE : 0 < E.card)
     (hi : i < u) (hD : Dt * 2 ^ i = 2 ^ (a' + 2 * u)) (hh : h * u ≤ 4 * E.card)
     (hp : p ≤ A * 2 ^ a') (hA : A * u ≤ E.card * 2 ^ u)
     (hlog : 8 * (a' + 2 * u + 1) * u ≤ 2 ^ (a' + u)) :
     ∃ (f : α → K) (g : β → K) (Hpad P : ℕ), 2 ^ (a' + 2 * u) ∣ Hpad ∧
-      (∀ γ, load E f g γ ≤ Hpad) ∧ P * 2 ^ (a' + 2 * u) = Hpad * Fintype.card K ^ 2 ∧
+      (∀ γ, load G E f g γ ≤ Hpad) ∧ P * 2 ^ (a' + 2 * u) = Hpad * Fintype.card K ^ 2 ∧
       ∀ modes : List Tag, modes.Nodup → (∀ z ∈ modes, z.1 < P ∧ z.2.1 < 2 ^ (i + 1)) →
         ((enum (modes.map weight) (nodePrecision p h Dt E.card (a' + 2 * u))).length : ℝ) ≤
             exp (2 * π * √34 * E.card / √u) ∧
@@ -36,12 +36,12 @@ theorem active_node_bounds (E : Finset (α × β)) [Nonempty K] {Δ a' u i Dt p 
             2 * exp (2 * π * √34 * E.card / √u) * (modes.length + 1) *
               (9 * (2 * Nat.size (nodePrecision p h Dt E.card (a' + 2 * u)) + 1))) := by
   obtain ⟨f, g, Hpad, P, hdvd, hload, hPL, hpack⟩ :=
-    packet_count (K := K) E (L := 2 ^ (a' + 2 * u)) (by positivity) hrow hcol hM1 hM2
+    packet_count (K := K) G E (L := 2 ^ (a' + 2 * u)) (by positivity) hrow hcol hM1 hM2
   refine ⟨f, g, Hpad, P, hdvd, hload, hPL, fun modes hnd hrange => ?_⟩
   have hHpad : 0 < Hpad := by
     by_contra h0
-    have hz : ∀ γ, load E f g γ = 0 := fun γ => by have := hload γ; omega
-    have := sum_load E f g
+    have hz : ∀ γ, load G E f g γ = 0 := fun γ => by have := hload γ; omega
+    have := sum_load G E f g
     simp [hz] at this
     omega
   have hP : 0 < P := by

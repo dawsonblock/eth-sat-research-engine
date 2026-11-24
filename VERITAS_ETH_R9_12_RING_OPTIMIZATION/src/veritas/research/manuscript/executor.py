@@ -19,14 +19,16 @@ from .recovery import recover
 
 
 def contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=None,
-             limits=Limits(),event_sink=None,budget=None):
+             limits=Limits(),event_sink=None,budget=None,strong_weights=False):
     return _contract(network,s=s,precision=precision,ell=ell,size_constant=size_constant,
-        defining_polynomial=defining_polynomial,limits=limits,event_sink=event_sink,budget=budget)
+        defining_polynomial=defining_polynomial,limits=limits,event_sink=event_sink,budget=budget,strong_weights=strong_weights)
 
 
 def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=None,
-              limits=Limits(),event_sink=None,budget=None,experiment=None):
+              limits=Limits(),event_sink=None,budget=None,experiment=None,strong_weights=False):
     """Shared traversal. Only contract_scaled supplies an explicit experiment."""
+    if type(strong_weights) is not bool:
+        raise ValueError('strong_weights must be Boolean')
     budget=Budget(limits) if budget is None else budget
     try:
         if type(network) is not Network:raise TypeError('manuscript Network required')
@@ -78,7 +80,7 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
             def point_value(node,zeta,node_ring):
                 budget.points+=1
                 point=Point(layout.L,node.t,zeta,node.precision,f,ell)
-                domain=Domain(layout,point,budget) if experiment is None else experiment.domain(graph,layout,point,budget)
+                domain=Domain(layout,point,budget,strong_weights=strong_weights) if experiment is None else experiment.domain(graph,layout,point,budget)
                 value=point_contraction(graph,layout,domain,node_ring,
                     lambda descendant,child_p:visit(descendant,child_p,depth+1),delta=schedule.delta,
                     require_bounds=experiment is None)
@@ -101,7 +103,7 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
                     experimental_scaling=None if experiment is None else experiment.description(),
                     route=((prefix+'_RECURSION' if network.wires else prefix+'_DIRECT_LEAF') if experiment is not None else
                            'SOURCE_RECURSION' if recursive_regime and network.wires>schedule.leaf_wires else 'SOURCE_DIRECT_RANGE'),
-                    parameters=dict(s=s,C=size_constant,lambda_value=schedule.lam,
+                    parameters=dict(strong_weights=strong_weights,s=s,C=size_constant,lambda_value=schedule.lam,
                                     extension_degree=schedule.extension_degree,leaf_threshold=schedule.leaf_wires,
                                     degree_limit=schedule.delta),ledger=budget.report(),
                     source_qualified=False,executable_refinement_proven=False,complexity_proven=False)

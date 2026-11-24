@@ -126,13 +126,20 @@ need `M ≥ 2·64^(4a)·Δ`, the finite schedules use `a < 2u` or `u = 1`, and t
 bound beats `2^M` only for `u ≥ 2794`. A conforming run would still not be
 source qualification or evidence for the recursion bound.
 
-## Not covered
+## Recursive contraction proofs
 
-- Child construction and contraction as tensor algebra, Hermite recovery,
-  and the running time of each call. The cost closure assumes a call tree
-  whose branching, leaf sum and entry routine have the shapes named above;
-  it does not derive those shapes from the tensor algebra.
-- Any statement about the Python or C++ implementation.
+The proofs now count wire occurrences in a bipartite multigraph with explicit
+endpoint maps. `parent_from_jets` derives the degree of the Cauchy deformation
+and recovers the rational parent contraction from scaled jets at the scheduled
+precisions. `grid_sharp_jet` gives the exact worst-case local denominator loss.
+`PointInterpolation.newton_exact` verifies point interpolation over a commutative
+ring with pairwise unit differences. `filtered_parent_children` proves the weighted
+affine identity, and `packet_children` groups the actual bit assignments by packet
+and child. See [the proof and its hypotheses](../docs/RECURSIVE_CONTRACTION_PROOF.md).
+
+The remaining obligation is a typed recursive tensor evaluator whose constructed
+children, lifted point values, recursion tree and memory use instantiate these
+theorems. Correspondence with the Python or C++ program also remains open.
 
 ## Reading the bound
 

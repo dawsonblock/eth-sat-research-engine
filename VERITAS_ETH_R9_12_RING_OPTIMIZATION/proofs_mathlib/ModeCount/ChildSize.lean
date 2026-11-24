@@ -15,20 +15,20 @@ namespace ModeCount
 variable {α β K : Type*} [Fintype K] [DecidableEq K]
 
 /-- Edges whose pair label lies in a class covering a `1/r` share of all pair labels. -/
-theorem class_edges_le (E : Finset (α × β)) (f : α → K) (g : β → K) {Hpad r : ℕ}
-    (hload : ∀ γ, load E f g γ ≤ Hpad) (φ : K × K → Prop) [DecidablePred φ]
+theorem class_edges_le {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) (f : α → K) (g : β → K) {Hpad r : ℕ}
+    (hload : ∀ γ, load G E f g γ ≤ Hpad) (φ : K × K → Prop) [DecidablePred φ]
     (hφ : (univ.filter φ).card * r = Fintype.card K ^ 2) :
-    (E.filter fun e => φ (f e.1, g e.2)).card * r ≤ Hpad * Fintype.card K ^ 2 := by
+    (E.filter fun e => φ (f (G.row e), g (G.col e))).card * r ≤ Hpad * Fintype.card K ^ 2 := by
   set t := univ.filter φ
-  have hfib := card_eq_sum_card_fiberwise (f := fun e : α × β => (f e.1, g e.2))
-    (s := E.filter fun e => φ (f e.1, g e.2)) (t := t) (by intro e he; simpa [t] using (mem_filter.1 he).2)
-  have hle : (E.filter fun e => φ (f e.1, g e.2)).card ≤ t.card * Hpad := by
+  have hfib := card_eq_sum_card_fiberwise (f := fun e : Wire => (f (G.row e), g (G.col e)))
+    (s := E.filter fun e => φ (f (G.row e), g (G.col e))) (t := t) (by intro e he; simpa [t] using (mem_filter.1 he).2)
+  have hle : (E.filter fun e => φ (f (G.row e), g (G.col e))).card ≤ t.card * Hpad := by
     rw [hfib]
-    calc ∑ γ ∈ t, ((E.filter fun e => φ (f e.1, g e.2)).filter fun e => (f e.1, g e.2) = γ).card
+    calc ∑ γ ∈ t, ((E.filter fun e => φ (f (G.row e), g (G.col e))).filter fun e => (f (G.row e), g (G.col e)) = γ).card
         ≤ ∑ _γ ∈ t, Hpad := sum_le_sum fun γ _ =>
           (card_le_card (filter_subset_filter _ (filter_subset _ _))).trans (hload γ)
       _ = t.card * Hpad := by simp
-  calc (E.filter fun e => φ (f e.1, g e.2)).card * r ≤ t.card * Hpad * r := Nat.mul_le_mul_right _ hle
+  calc (E.filter fun e => φ (f (G.row e), g (G.col e))).card * r ≤ t.card * Hpad * r := Nat.mul_le_mul_right _ hle
     _ = Hpad * (t.card * r) := by ring
     _ = Hpad * Fintype.card K ^ 2 := by rw [hφ]
 
@@ -53,11 +53,11 @@ theorem card_fiber {a r : ℕ} (c : Fin a) (σ : Fin r) :
     mul_comm]
 
 /-- `lem:tensor-packets`, item 3, and the child bound `6M/r` of `subsec:tensor-children`. -/
-theorem child_edges (E : Finset (α × β)) {a r : ℕ} (f : α → Fin a → Fin r) (g : β → Fin a → Fin r)
-    {Hpad P L : ℕ} (hload : ∀ γ, load E f g γ ≤ Hpad)
+theorem child_edges {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) {a r : ℕ} (f : α → Fin a → Fin r) (g : β → Fin a → Fin r)
+    {Hpad P L : ℕ} (hload : ∀ γ, load G E f g γ ≤ Hpad)
     (hPL : P * L = Hpad * Fintype.card (Fin a → Fin r) ^ 2) (h3 : P * L ≤ 3 * E.card)
     (c : Fin a) (σ : Fin r) :
-    ((E.filter fun e => f e.1 c = σ).card + (E.filter fun e => g e.2 c = σ).card) * r
+    ((E.filter fun e => f (G.row e) c = σ).card + (E.filter fun e => g (G.col e) c = σ).card) * r
       ≤ 6 * E.card := by
   have hrow : (univ.filter fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.1 c = σ).card * r = Fintype.card (Fin a → Fin r) ^ 2 := by
     have : (univ.filter fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.1 c = σ) = (univ.filter fun k : Fin a → Fin r => k c = σ) ×ˢ univ := by
@@ -67,19 +67,19 @@ theorem child_edges (E : Finset (α × β)) {a r : ℕ} (f : α → Fin a → Fi
     have : (univ.filter fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.2 c = σ) = univ ×ˢ (univ.filter fun k : Fin a → Fin r => k c = σ) := by
       ext γ; simp
     rw [this, card_product, card_univ, mul_assoc, card_fiber, sq]
-  have h1 := class_edges_le E f g hload (fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.1 c = σ) hrow
-  have h2 := class_edges_le E f g hload (fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.2 c = σ) hcol
+  have h1 := class_edges_le G E f g hload (fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.1 c = σ) hrow
+  have h2 := class_edges_le G E f g hload (fun γ : (Fin a → Fin r) × (Fin a → Fin r) => γ.2 c = σ) hcol
   simp only at h1 h2
   rw [add_mul]
   omega
 
 /-- For `r = 64`, every child has at most `M/8` edges. -/
-theorem child_edges_le_eighth (E : Finset (α × β)) {a : ℕ} (f : α → Fin a → Fin 64)
-    (g : β → Fin a → Fin 64) {Hpad P L : ℕ} (hload : ∀ γ, load E f g γ ≤ Hpad)
+theorem child_edges_le_eighth {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) {a : ℕ} (f : α → Fin a → Fin 64)
+    (g : β → Fin a → Fin 64) {Hpad P L : ℕ} (hload : ∀ γ, load G E f g γ ≤ Hpad)
     (hPL : P * L = Hpad * Fintype.card (Fin a → Fin 64) ^ 2) (h3 : P * L ≤ 3 * E.card)
     (c : Fin a) (σ : Fin 64) :
-    ((E.filter fun e => f e.1 c = σ).card + (E.filter fun e => g e.2 c = σ).card) * 8 ≤ E.card := by
-  have := child_edges E f g hload hPL h3 c σ
+    ((E.filter fun e => f (G.row e) c = σ).card + (E.filter fun e => g (G.col e) c = σ).card) * 8 ≤ E.card := by
+  have := child_edges G E f g hload hPL h3 c σ
   omega
 
 end ModeCount

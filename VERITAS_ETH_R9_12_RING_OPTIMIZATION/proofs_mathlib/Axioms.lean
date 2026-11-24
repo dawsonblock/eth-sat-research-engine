@@ -47,3 +47,30 @@ import ModeCount
 #print axioms ModeCount.subexponential_bound
 
 example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0]] := by decide
+
+#print axioms ModeCount.Hermite.closedForm
+#print axioms ModeCount.Hermite.guard_le
+#print axioms ModeCount.Hermite.scaled_correct
+#print axioms ModeCount.Hermite.clear_weights
+#print axioms ModeCount.Hermite.last_weight
+#print axioms ModeCount.grouped_contraction
+#print axioms ModeCount.Hermite.weighted_sum
+#print axioms ModeCount.Hermite.shell_count
+#print axioms ModeCount.Hermite.sum_lift_errors
+#print axioms ModeCount.Hermite.reciprocal_over_subring
+#print axioms ModeCount.Hermite.outer_origin_val
+#print axioms ModeCount.Hermite.sharp_loss
+#print axioms ModeCount.Hermite.algebra_scaled_correct
+#print axioms ModeCount.Deformation.at_origin
+#print axioms ModeCount.Deformation.geometric_entry
+#print axioms ModeCount.affine_parent_children
+#print axioms ModeCount.filtered_parent_children
+#print axioms ModeCount.packet_children
+#print axioms ModeCount.Hermite.manuscript_precision
+#print axioms ModeCount.Hermite.loss_from_shells
+#print axioms ModeCount.Hermite.grid_sharp_jet
+#print axioms ModeCount.Hermite.origin_functional
+#print axioms ModeCount.Hermite.tapered_recovery
+#print axioms ModeCount.Hermite.grid_degree
+#print axioms ModeCount.parent_from_jets
+#print axioms ModeCount.PointInterpolation.newton_exact

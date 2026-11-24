@@ -21,18 +21,23 @@ namespace ModeCount
 variable {α β K : Type*} [Fintype α] [Fintype β] [Fintype K] [DecidableEq α] [DecidableEq β]
   [DecidableEq K]
 
-/-- Number of edges with pair label `γ`. -/
-def load (E : Finset (α × β)) (f : α → K) (g : β → K) (γ : K × K) : ℕ :=
-  (E.filter fun e => (f e.1, g e.2) = γ).card
+/-- Distinct wire identifiers may have the same two endpoints. -/
+structure TensorGraph (Wire Row Col : Type*) where
+  row : Wire → Row
+  col : Wire → Col
 
-theorem sum_load (E : Finset (α × β)) (f : α → K) (g : β → K) : ∑ γ, load E f g γ = E.card :=
-  (card_eq_sum_card_fiberwise (f := fun e : α × β => (f e.1, g e.2)) (s := E)
+/-- Number of edges with pair label `γ`. -/
+def load {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) (f : α → K) (g : β → K) (γ : K × K) : ℕ :=
+  (E.filter fun e => (f (G.row e), g (G.col e)) = γ).card
+
+theorem sum_load {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) (f : α → K) (g : β → K) : ∑ γ, load G E f g γ = E.card :=
+  (card_eq_sum_card_fiberwise (f := fun e : Wire => (f (G.row e), g (G.col e))) (s := E)
     (t := (univ : Finset (K × K))) (by simp)).symm
 
-theorem sum_load_sq (E : Finset (α × β)) (f : α → K) (g : β → K) :
-    ∑ γ, (load E f g γ : ℝ) ^ 2 =
-      ∑ e ∈ E, ∑ e' ∈ E, if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then 1 else 0 := by
-  have h : ∀ γ, (load E f g γ : ℝ) = ∑ e ∈ E, if (f e.1, g e.2) = γ then 1 else 0 := by
+theorem sum_load_sq {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) (f : α → K) (g : β → K) :
+    ∑ γ, (load G E f g γ : ℝ) ^ 2 =
+      ∑ e ∈ E, ∑ e' ∈ E, if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then 1 else 0 := by
+  have h : ∀ γ, (load G E f g γ : ℝ) = ∑ e ∈ E, if (f (G.row e), g (G.col e)) = γ then 1 else 0 := by
     intro γ; simp only [load, card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
   simp_rw [h, sq, sum_mul_sum]
   rw [sum_comm]
@@ -40,8 +45,8 @@ theorem sum_load_sq (E : Finset (α × β)) (f : α → K) (g : β → K) :
   rw [sum_comm]
   refine sum_congr rfl fun e' _ => ?_
   simp only [ite_zero_mul_ite_zero, mul_one]
-  by_cases hq : f e.1 = f e'.1 ∧ g e.2 = g e'.2
-  · rw [if_pos hq, sum_eq_single (f e.1, g e.2)]
+  by_cases hq : f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e')
+  · rw [if_pos hq, sum_eq_single (f (G.row e), g (G.col e))]
     · simp [hq.1, hq.2]
     · intro γ _ hγ; rw [if_neg]; rintro ⟨h1, _⟩; exact hγ h1.symm
     · simp
@@ -73,10 +78,10 @@ theorem sum_pair_le (x x' : α) :
     _ = _ := by simp
 
 /-- Averaged over all labelings, the squared pair-label count is at most `M²/D + 2MΔ`. -/
-theorem sum_labelings_load_sq (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
-    (hrow : ∀ x, (E.filter fun e => e.1 = x).card ≤ Δ)
-    (hcol : ∀ y, (E.filter fun e => e.2 = y).card ≤ Δ) :
-    ∑ f : α → K, ∑ g : β → K, ∑ γ, (load E f g γ : ℝ) ^ 2 ≤
+theorem sum_labelings_load_sq {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) {Δ : ℕ} [Nonempty K]
+    (hrow : ∀ x, (E.filter fun e => (G.row e) = x).card ≤ Δ)
+    (hcol : ∀ y, (E.filter fun e => (G.col e) = y).card ≤ Δ) :
+    ∑ f : α → K, ∑ g : β → K, ∑ γ, (load G E f g γ : ℝ) ^ 2 ≤
       (Fintype.card K : ℝ) ^ Fintype.card α * (Fintype.card K : ℝ) ^ Fintype.card β *
         ((E.card : ℝ) ^ 2 / (Fintype.card K : ℝ) ^ 2 + 2 * E.card * Δ) := by
   set k : ℝ := (Fintype.card K : ℝ)
@@ -86,42 +91,42 @@ theorem sum_labelings_load_sq (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
   have hN : 0 ≤ N := by positivity
   simp_rw [sum_load_sq]
   have reorder : (∑ f : α → K, ∑ g : β → K, ∑ e ∈ E, ∑ e' ∈ E,
-      (if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then (1 : ℝ) else 0)) =
+      (if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then (1 : ℝ) else 0)) =
       ∑ e ∈ E, ∑ e' ∈ E, ∑ f : α → K, ∑ g : β → K,
-        (if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then (1 : ℝ) else 0) := by
+        (if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then (1 : ℝ) else 0) := by
     calc _ = ∑ f : α → K, ∑ e ∈ E, ∑ e' ∈ E, ∑ g : β → K,
-          (if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then (1 : ℝ) else 0) := by
+          (if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then (1 : ℝ) else 0) := by
           refine sum_congr rfl fun f _ => ?_
           rw [sum_comm]; exact sum_congr rfl fun e _ => sum_comm
       _ = _ := by
           rw [sum_comm]; exact sum_congr rfl fun e _ => sum_comm
   rw [reorder]
   have term : ∀ e ∈ E, ∀ e' ∈ E,
-      ∑ f : α → K, ∑ g : β → K, (if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then (1 : ℝ) else 0) ≤
-        N * ((if e.1 = e'.1 then 1 else 0) + (if e.2 = e'.2 then 1 else 0) + 1 / k ^ 2) := by
+      ∑ f : α → K, ∑ g : β → K, (if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then (1 : ℝ) else 0) ≤
+        N * ((if (G.row e) = (G.row e') then 1 else 0) + (if (G.col e) = (G.col e') then 1 else 0) + 1 / k ^ 2) := by
     intro e _ e' _
     have hprod : ∑ f : α → K, ∑ g : β → K,
-        (if f e.1 = f e'.1 ∧ g e.2 = g e'.2 then (1 : ℝ) else 0) =
-        (∑ f : α → K, if f e.1 = f e'.1 then (1 : ℝ) else 0) *
-          ∑ g : β → K, if g e.2 = g e'.2 then (1 : ℝ) else 0 := by
+        (if f (G.row e) = f (G.row e') ∧ g (G.col e) = g (G.col e') then (1 : ℝ) else 0) =
+        (∑ f : α → K, if f (G.row e) = f (G.row e') then (1 : ℝ) else 0) *
+          ∑ g : β → K, if g (G.col e) = g (G.col e') then (1 : ℝ) else 0 := by
       rw [sum_mul_sum]
       refine sum_congr rfl fun f _ => sum_congr rfl fun g _ => ?_
-      by_cases ha : f e.1 = f e'.1 <;> by_cases hb : g e.2 = g e'.2 <;> simp [ha, hb]
+      by_cases ha : f (G.row e) = f (G.row e') <;> by_cases hb : g (G.col e) = g (G.col e') <;> simp [ha, hb]
     rw [hprod]
-    have hA := sum_pair_le (K := K) e.1 e'.1
-    have hB := sum_pair_le (K := K) e.2 e'.2
-    have hA0 : 0 ≤ ∑ f : α → K, (if f e.1 = f e'.1 then (1 : ℝ) else 0) :=
+    have hA := sum_pair_le (K := K) (G.row e) (G.row e')
+    have hB := sum_pair_le (K := K) (G.col e) (G.col e')
+    have hA0 : 0 ≤ ∑ f : α → K, (if f (G.row e) = f (G.row e') then (1 : ℝ) else 0) :=
       sum_nonneg fun _ _ => by split_ifs <;> norm_num
-    by_cases h1 : e.1 = e'.1
+    by_cases h1 : (G.row e) = (G.row e')
     · rw [if_pos h1]
       calc _ ≤ k ^ Fintype.card α * k ^ Fintype.card β := mul_le_mul hA hB
               (sum_nonneg fun _ _ => by split_ifs <;> norm_num) (by positivity)
-        _ ≤ N * (1 + (if e.2 = e'.2 then 1 else 0) + 1 / k ^ 2) := by
+        _ ≤ N * (1 + (if (G.col e) = (G.col e') then 1 else 0) + 1 / k ^ 2) := by
             have h0 : (0:ℝ) ≤ 1 / k ^ 2 := by positivity
-            have : (1:ℝ) ≤ 1 + (if e.2 = e'.2 then 1 else 0) + 1 / k ^ 2 := by
+            have : (1:ℝ) ≤ 1 + (if (G.col e) = (G.col e') then 1 else 0) + 1 / k ^ 2 := by
               split_ifs <;> linarith
             nlinarith
-    by_cases h2 : e.2 = e'.2
+    by_cases h2 : (G.col e) = (G.col e')
     · rw [if_pos h2, if_neg h1]
       calc _ ≤ k ^ Fintype.card α * k ^ Fintype.card β := mul_le_mul hA hB
               (sum_nonneg fun _ _ => by split_ifs <;> norm_num) (by positivity)
@@ -132,37 +137,37 @@ theorem sum_labelings_load_sq (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
       have eA := sum_eq_pair (K := K) h1
       have eB := sum_eq_pair (K := K) h2
       have hk0 : k ≠ 0 := by positivity
-      have hA' : ∑ f : α → K, (if f e.1 = f e'.1 then (1 : ℝ) else 0) = k ^ Fintype.card α / k := by
+      have hA' : ∑ f : α → K, (if f (G.row e) = f (G.row e') then (1 : ℝ) else 0) = k ^ Fintype.card α / k := by
         rw [eq_div_iff hk0]; exact eA
-      have hB' : ∑ g : β → K, (if g e.2 = g e'.2 then (1 : ℝ) else 0) = k ^ Fintype.card β / k := by
+      have hB' : ∑ g : β → K, (if g (G.col e) = g (G.col e') then (1 : ℝ) else 0) = k ^ Fintype.card β / k := by
         rw [eq_div_iff hk0]; exact eB
       rw [hA', hB']
       apply le_of_eq
       field_simp
       ring
   refine (sum_le_sum fun e he => sum_le_sum fun e' he' => term e he e' he').trans ?_
-  have hdeg : ∀ e ∈ E, ∑ e' ∈ E, ((if e.1 = e'.1 then (1 : ℝ) else 0) + (if e.2 = e'.2 then 1 else 0))
+  have hdeg : ∀ e ∈ E, ∑ e' ∈ E, ((if (G.row e) = (G.row e') then (1 : ℝ) else 0) + (if (G.col e) = (G.col e') then 1 else 0))
       ≤ 2 * Δ := by
     intro e _
     rw [sum_add_distrib]
-    have r1 : ∑ e' ∈ E, (if e.1 = e'.1 then (1 : ℝ) else 0) ≤ Δ := by
-      have := hrow e.1
+    have r1 : ∑ e' ∈ E, (if (G.row e) = (G.row e') then (1 : ℝ) else 0) ≤ Δ := by
+      have := hrow (G.row e)
       rw [card_filter] at this
-      calc ∑ e' ∈ E, (if e.1 = e'.1 then (1 : ℝ) else 0)
-          = ((∑ e' ∈ E, if e'.1 = e.1 then 1 else 0 : ℕ) : ℝ) := by
+      calc ∑ e' ∈ E, (if (G.row e) = (G.row e') then (1 : ℝ) else 0)
+          = ((∑ e' ∈ E, if (G.row e') = (G.row e) then 1 else 0 : ℕ) : ℝ) := by
             push_cast; exact sum_congr rfl fun e' _ => by simp [eq_comm]
         _ ≤ Δ := by exact_mod_cast this
-    have r2 : ∑ e' ∈ E, (if e.2 = e'.2 then (1 : ℝ) else 0) ≤ Δ := by
-      have := hcol e.2
+    have r2 : ∑ e' ∈ E, (if (G.col e) = (G.col e') then (1 : ℝ) else 0) ≤ Δ := by
+      have := hcol (G.col e)
       rw [card_filter] at this
-      calc ∑ e' ∈ E, (if e.2 = e'.2 then (1 : ℝ) else 0)
-          = ((∑ e' ∈ E, if e'.2 = e.2 then 1 else 0 : ℕ) : ℝ) := by
+      calc ∑ e' ∈ E, (if (G.col e) = (G.col e') then (1 : ℝ) else 0)
+          = ((∑ e' ∈ E, if (G.col e') = (G.col e) then 1 else 0 : ℕ) : ℝ) := by
             push_cast; exact sum_congr rfl fun e' _ => by simp [eq_comm]
         _ ≤ Δ := by exact_mod_cast this
     linarith
-  calc ∑ e ∈ E, ∑ e' ∈ E, N * ((if e.1 = e'.1 then (1 : ℝ) else 0) + (if e.2 = e'.2 then 1 else 0)
+  calc ∑ e ∈ E, ∑ e' ∈ E, N * ((if (G.row e) = (G.row e') then (1 : ℝ) else 0) + (if (G.col e) = (G.col e') then 1 else 0)
           + 1 / k ^ 2)
-      = N * ∑ e ∈ E, (∑ e' ∈ E, ((if e.1 = e'.1 then (1 : ℝ) else 0) + (if e.2 = e'.2 then 1 else 0))
+      = N * ∑ e ∈ E, (∑ e' ∈ E, ((if (G.row e) = (G.row e') then (1 : ℝ) else 0) + (if (G.col e) = (G.col e') then 1 else 0))
           + (E.card : ℝ) * (1 / k ^ 2)) := by
         rw [mul_sum]; refine sum_congr rfl fun e _ => ?_
         rw [← mul_sum, sum_add_distrib, sum_const, nsmul_eq_mul]
@@ -170,13 +175,13 @@ theorem sum_labelings_load_sq (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
         mul_le_mul_of_nonneg_left (sum_le_sum fun e he => by linarith [hdeg e he]) hN
     _ = N * ((E.card : ℝ) ^ 2 / k ^ 2 + 2 * E.card * Δ) := by rw [sum_const, nsmul_eq_mul]; ring
 
-theorem variance_eq (E : Finset (α × β)) (f : α → K) (g : β → K) [Nonempty K] :
-    ∑ γ, ((load E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 =
-      ∑ γ, (load E f g γ : ℝ) ^ 2 - (E.card : ℝ) ^ 2 / (Fintype.card K : ℝ) ^ 2 := by
-  have hs : ∑ γ, (load E f g γ : ℝ) = E.card := by exact_mod_cast sum_load E f g
+theorem variance_eq {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) (f : α → K) (g : β → K) [Nonempty K] :
+    ∑ γ, ((load G E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 =
+      ∑ γ, (load G E f g γ : ℝ) ^ 2 - (E.card : ℝ) ^ 2 / (Fintype.card K : ℝ) ^ 2 := by
+  have hs : ∑ γ, (load G E f g γ : ℝ) = E.card := by exact_mod_cast sum_load G E f g
   have hk : (0 : ℝ) < Fintype.card K := by exact_mod_cast Fintype.card_pos
   set μ := (E.card : ℝ) / (Fintype.card K : ℝ) ^ 2 with hμ
-  have expand : ∀ γ, ((load E f g γ : ℝ) - μ) ^ 2 = (load E f g γ : ℝ) ^ 2 - 2 * μ * load E f g γ + μ ^ 2 :=
+  have expand : ∀ γ, ((load G E f g γ : ℝ) - μ) ^ 2 = (load G E f g γ : ℝ) ^ 2 - 2 * μ * load G E f g γ + μ ^ 2 :=
     fun γ => by ring
   simp_rw [expand]
   rw [sum_add_distrib, sum_sub_distrib, ← mul_sum, hs, sum_const, card_univ, Fintype.card_prod,
@@ -187,16 +192,16 @@ theorem variance_eq (E : Finset (α × β)) (f : α → K) (g : β → K) [Nonem
   ring
 
 /-- Some labeling has `∑_γ (X_γ - M/D_arr)² ≤ 2MΔ`. -/
-theorem exists_labeling (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
-    (hrow : ∀ x, (E.filter fun e => e.1 = x).card ≤ Δ)
-    (hcol : ∀ y, (E.filter fun e => e.2 = y).card ≤ Δ) :
+theorem exists_labeling {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) {Δ : ℕ} [Nonempty K]
+    (hrow : ∀ x, (E.filter fun e => (G.row e) = x).card ≤ Δ)
+    (hcol : ∀ y, (E.filter fun e => (G.col e) = y).card ≤ Δ) :
     ∃ (f : α → K) (g : β → K),
-      ∑ γ, ((load E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 ≤ 2 * E.card * Δ := by
+      ∑ γ, ((load G E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 ≤ 2 * E.card * Δ := by
   by_contra h
   push Not at h
-  have hsum := sum_labelings_load_sq (K := K) E hrow hcol
+  have hsum := sum_labelings_load_sq (K := K) G E hrow hcol
   have hlt : ∑ _f : α → K, ∑ _g : β → K, (2 * (E.card : ℝ) * Δ) <
-      ∑ f : α → K, ∑ g : β → K, ∑ γ, ((load E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 :=
+      ∑ f : α → K, ∑ g : β → K, ∑ γ, ((load G E f g γ : ℝ) - E.card / (Fintype.card K : ℝ) ^ 2) ^ 2 :=
     sum_lt_sum_of_nonempty univ_nonempty fun f _ =>
       sum_lt_sum_of_nonempty univ_nonempty fun g _ => h f g
   simp_rw [variance_eq, sum_sub_distrib, sum_const, card_univ, nsmul_eq_mul, Fintype.card_fun] at hlt
@@ -204,25 +209,25 @@ theorem exists_labeling (E : Finset (α × β)) {Δ : ℕ} [Nonempty K]
   nlinarith [hsum, hlt]
 
 /-- `lem:tensor-packets`, item 1: a labeling and padding with `P·L = H_pad·D_arr ≤ 3M`. -/
-theorem packet_count (E : Finset (α × β)) {Δ L : ℕ} [Nonempty K] (hL : 0 < L)
-    (hrow : ∀ x, (E.filter fun e => e.1 = x).card ≤ Δ)
-    (hcol : ∀ y, (E.filter fun e => e.2 = y).card ≤ Δ)
+theorem packet_count {Wire : Type*} (G : TensorGraph Wire α β) (E : Finset Wire) {Δ L : ℕ} [Nonempty K] (hL : 0 < L)
+    (hrow : ∀ x, (E.filter fun e => (G.row e) = x).card ≤ Δ)
+    (hcol : ∀ y, (E.filter fun e => (G.col e) = y).card ≤ Δ)
     (hM1 : 2 * (Fintype.card K ^ 2) ^ 2 * Δ ≤ E.card) (hM2 : L * Fintype.card K ^ 2 ≤ E.card) :
-    ∃ (f : α → K) (g : β → K) (Hpad P : ℕ), L ∣ Hpad ∧ (∀ γ, load E f g γ ≤ Hpad) ∧
+    ∃ (f : α → K) (g : β → K) (Hpad P : ℕ), L ∣ Hpad ∧ (∀ γ, load G E f g γ ≤ Hpad) ∧
       P * L = Hpad * Fintype.card K ^ 2 ∧ P * L ≤ 3 * E.card := by
-  obtain ⟨f, g, hv⟩ := exists_labeling (K := K) E hrow hcol
+  obtain ⟨f, g, hv⟩ := exists_labeling (K := K) G E hrow hcol
   set k := Fintype.card K
   set M := E.card
   have hk : (0 : ℝ) < k := by exact_mod_cast Fintype.card_pos
   set μ : ℝ := M / (k : ℝ) ^ 2
-  have hload : ∀ γ, (load E f g γ : ℝ) ≤ μ + √(2 * M * Δ) := by
+  have hload : ∀ γ, (load G E f g γ : ℝ) ≤ μ + √(2 * M * Δ) := by
     intro γ
-    have h1 : ((load E f g γ : ℝ) - μ) ^ 2 ≤ 2 * M * Δ :=
-      (single_le_sum (fun γ _ => sq_nonneg (((load E f g γ : ℕ) : ℝ) - μ)) (mem_univ γ)).trans hv
+    have h1 : ((load G E f g γ : ℝ) - μ) ^ 2 ≤ 2 * M * Δ :=
+      (single_le_sum (fun γ _ => sq_nonneg (((load G E f g γ : ℕ) : ℝ) - μ)) (mem_univ γ)).trans hv
     have := abs_le_sqrt h1
-    linarith [le_abs_self ((load E f g γ : ℝ) - μ)]
-  set mx := univ.sup (load E f g)
-  obtain ⟨γ0, -, hγ0⟩ := exists_mem_eq_sup univ univ_nonempty (load E f g)
+    linarith [le_abs_self ((load G E f g γ : ℝ) - μ)]
+  set mx := univ.sup (load G E f g)
+  obtain ⟨γ0, -, hγ0⟩ := exists_mem_eq_sup univ univ_nonempty (load G E f g)
   set q := (mx + L - 1) / L
   have hdm := Nat.div_add_mod (mx + L - 1) L
   have hmod := Nat.mod_lt (mx + L - 1) hL
@@ -234,7 +239,7 @@ theorem packet_count (E : Finset (α × β)) {Δ L : ℕ} [Nonempty K] (hL : 0 <
     omega
   refine ⟨f, g, L * q, q * k ^ 2, Dvd.intro q rfl, fun γ => (le_sup (mem_univ γ)).trans hq1,
     by ring, ?_⟩
-  have hmx : (mx : ℝ) ≤ μ + √(2 * M * Δ) := by rw [show mx = load E f g γ0 from hγ0]; exact hload γ0
+  have hmx : (mx : ℝ) ≤ μ + √(2 * M * Δ) := by rw [show mx = load G E f g γ0 from hγ0]; exact hload γ0
   have hsq : √(2 * (M : ℝ) * Δ) ≤ μ := by
     rw [sqrt_le_left (by positivity)]
     have : (2 * (k : ℝ) ^ 4 * Δ) ≤ M := by
