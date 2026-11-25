@@ -148,6 +148,71 @@ bounds tuple counts; the actual recursion tree must also include all nodes,
 point evaluations, groups and local arithmetic. A theorem about the bit
 operations and live storage of the executable requires their own cost models.
 
+## What a recursive point now proves
+
+Fix a precision ring with 2^p = 0 and put K = a+1. The executor evaluates
+the grid product with one root d omitted. The complete grid has the same
+derivative valuation at every node. If d = t, the remaining power of two
+is zero in the exponent. Otherwise the exponent is K−v₂(t−d).
+`Normalized.kept_exponents` proves this before natural-number subtraction.
+`Normalized.lifted_grid_product` identifies the resulting product after
+multiplication by the integer derivative. In the rational lift one can divide
+by that nonzero integer. In the finite ring the mode proof goes directly
+through the normalized products.
+
+Along a crossing tile, shifting the root by 2^(i+1)j preserves v = v₂(t−d).
+The normalized missing factor U changes to U−2^(i+1−v)j. Restoring the
+missing factor in both products gives an equality with the same prefactor.
+U is an odd integer plus a nilpotent multiple of two, hence a unit. Multiplying
+by its inverse gives Wⱼ(1−ρj) = W₀, with ρ = 2^(i+1−v)/U. For either
+first weight w = 1 or w = K−i the geometric tail from exponent p−w onward
+vanishes. The proof uses natural subtraction, so it also covers w ≥ p and
+an empty retained range.
+
+`Packet.dense_network_children` gives the exact point identity for a
+packet layout with specified rows, local contributions, source columns and
+wire addresses. The left side sums the normalized Cauchy entries on every
+crossing column. The right side constructs a bipartite child for each group
+and sums over its retained Boolean wire assignments. Extracting a target
+coefficient counts words of row choices with that nonlocal histogram. It
+includes their multiplicities. The nilpotence proof uses the sum of all
+packet costs. A bijection identifies the finite exponent box after filtering
+with the full natural-exponent budget, including tuples with zero coefficient.
+`Packet.split_columns` partitions each packet's actual column occurrences by
+the local predicate and residue. With the manuscript packing bounds,
+`Packet.child_decreases` proves 32 times the cardinality of the retained
+wire type is at most 3 times the parent count. The result counts both ports
+of an edge when both go to the same group.
+
+`Packet.network_jets` interpolates these child contractions over the
+working ring and recovers the complete normalized point polynomial. Its
+inputs include the packet geometry, local polynomial degree limits, and
+enough points with pairwise unit differences. The total degree estimate
+is derived by counting real rows and factors in the grid. It does not
+require any claimed numerical sample, parent value or interpolation identity
+as a hypothesis. For the executor's binary coordinate grid,
+`Creation.sample_grid_units` derives the unit differences from the
+irreducibility and degree of the defining polynomial modulo two and the
+grid capacity. It lifts a Bézout identity and uses nilpotence of two.
+
+The coefficient algebra is modeled as two successive monic quotients, first
+by the extension polynomial in U and then by V^ℓ. `Creation.reduce_coordinate`
+proves that reducing an element commutes with reading either basis index.
+`Creation.freeze_coordinate` puts the creation-time integer representatives
+in both polynomial axes and proves that later reads at any higher precision
+recover each original integer. This justifies retaining the creation precision
+in an implicit packet entry. `Packet.map_pointPolynomial` transports the
+entire local polynomial along a reduction homomorphism.
+`Creation.local_jet_error` translates equality in the quotient by 2^p
+into the scalar precision obligation used by Hermite recovery.
+`Creation.zmod_represents` checks an integer representative against the
+odd-denominator rational coordinate by cross multiplication in ZMod.
+`Creation.parent_from_reduced_polynomials` then recovers a parent coordinate
+when each integral local coefficient
+equals the corresponding coefficient of the shifted global deformation.
+Its joint weight can read both assignments, so the coordinate is taken
+after multiplying tensor entries, including any mixed U,V contributions.
+
 ## Kernel and source correspondence
 
 | Object | Lean declaration or executable site |
@@ -161,18 +226,21 @@ operations and live storage of the executable requires their own cost models.
 | Newton interpolation from point values over a ring with pairwise unit differences | `PointInterpolation.newton_exact` |
 | Weighted affine sum and regrouping over actual retained bits by packet | `filtered_parent_children`, `packet_children` |
 | Multigraph variance, packet count and child bound | `exists_labeling`, `packet_count`, `child_edges` |
-| Crossing coefficient bound | `crossing_entry_expansion` |
+| Normalized grid, crossing expansion, conventional and stronger weights | `Normalized.lifted_grid_product`, `Normalized.crossing` |
+| Natural mode budget, constructed graph contraction, local jets | `Packet.budgetEquiv`, `Packet.dense_network_children`, `Packet.network_jets` |
+| Creation-time coefficients in the two-variable quotient | `Creation.reduce_coordinate`, `Creation.freeze_coordinate` |
 | Executable | `src/veritas/research/manuscript/{recovery,cauchy,modes,children,executor}.py` |
 
-The coordinate theorem covers arbitrary independent errors in rational representatives.
-To instantiate it in the executor one must identify the stored U,V coordinates and
-creation-precision reduction with the lattice used by the proof. The exact CRT
-algebra theorem also applies with nilpotents. Further links include constructing the
-scaled jets from the actual recursively evaluated point samples, translating the
-packet constructor into the grouped coefficient and bit functions, and composing
-these facts along the well-founded recursive evaluator. The Lean existence proof for
-packing needs refinement to the deterministic label-selection code. The executable
-and its resource charges have no end-to-end refinement theorem here.
+The remaining end-to-end obligation is to build these typed layouts from
+every admissible raw network and show that the normalized U,V polynomial
+for each node is the reduction of that same network's lifted deformation.
+The descendants must supply their values at the requested precision, including
+the full ring maps, layout bijections and a verified construction of the defining polynomial and grid capacity
+at the requested sizes. The resulting jets can then be used in the parent recovery
+theorem in a single induction on the actual number of wires. The separate
+cost-absorption results also require a branch and bit-cost bound for that
+evaluator. The source currently has no general executable refinement, time
+bound or space bound.
 
 ## Reproduction
 

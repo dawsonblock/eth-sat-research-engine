@@ -33,28 +33,46 @@ class Kernel:
         self.odd_inverse=pow(derivative//(1 << self.denominator_twos),-1,1 << ring.p)
         ring.budget.tick(2*L)
 
-    def value(self,x,y):
-        q,r=self.point,self.ring
-        if not 0<=x<q.L or not 0<=y<q.L:raise ValueError('invalid packet slot')
-        out=r.one_scalar;twos=0;alpha=2*q.L
-        for root in range(-q.L,q.L):
-            if root==y-x:continue
-            if root==q.t:
-                twos+=alpha.bit_length()-1;factor=q.zeta
+    def _normalized_factor(self, difference, valuation):
+        """The odd part of the shifted factor after exact integer division."""
+        ring = self.ring
+        scale = (2 * self.point.L) >> valuation
+        return ring.scalar_add(
+            ring.scalar(difference // (1 << valuation)),
+            ring.scalar_mul(ring.scalar(scale), self.point.zeta),
+        )
+
+    def value(self, x, y):
+        point, ring = self.point, self.ring
+        if not 0 <= x < point.L or not 0 <= y < point.L:
+            raise ValueError('invalid packet slot')
+        skipped = y - x
+        difference = point.t - skipped
+        # Normalized.removed_exponent: every grid derivative has the same
+        # 2-adic valuation. Replacing the skipped factor gives this exact loss.
+        remaining = 0
+        if difference:
+            valuation = (abs(difference) & -abs(difference)).bit_length() - 1
+            remaining = point.L.bit_length() - valuation
+        out = ring.one_scalar
+        for root in range(-point.L, point.L):
+            if root == skipped:
+                continue
+            difference = point.t - root
+            if difference:
+                valuation = (abs(difference) & -abs(difference)).bit_length() - 1
+                factor = self._normalized_factor(difference, valuation)
             else:
-                d=q.t-root;v=(abs(d)&-abs(d)).bit_length()-1;twos+=v
-                factor=r.scalar_add(r.scalar(d//(1 << v)),r.scalar_mul(r.scalar(alpha >> v),q.zeta))
-            out=r.scalar_mul(out,factor)
-        remaining=twos-self.denominator_twos
-        if remaining<0:raise ArithmeticError('Cauchy integrality failed')
-        return r.scalar_mul(out,r.scalar(self.odd_inverse*pow(2,remaining,1 << r.p)))
+                factor = point.zeta
+            out = ring.scalar_mul(out, factor)
+        return ring.scalar_mul(out, ring.scalar(self.odd_inverse * pow(2, remaining, 1 << ring.p)))
 
     def mode_coefficient(self,x,y0,b):
         q,r=self.point,self.ring;i=q.coordinate;d=q.t-y0+x
         if not d:raise ValueError('zero crossing denominator')
         v=(abs(d)&-abs(d)).bit_length()-1
         if v>i:raise ValueError('row does not cross the specified tile')
-        unit=r.scalar_add(r.scalar(d//(1 << v)),r.scalar_mul(r.scalar((2*q.L) >> v),q.zeta))
+        unit=self._normalized_factor(d, v)
         ratio=r.scalar_mul(r.scalar(1 << (i+1-v)),r.inverse(unit))
         value=r.scalar_mul(self.value(x,y0),r.scalar_pow(ratio,b))
         crossing_weight = q.L.bit_length() - i + b
