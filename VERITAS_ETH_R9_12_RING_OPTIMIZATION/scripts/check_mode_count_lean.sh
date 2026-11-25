@@ -11,9 +11,26 @@ python3 ../scripts/extract_mode_iterator.py
 lake exe cache get >/dev/null
 lake build
 out=$(lake env lean Axioms.lean 2>&1)
-printf '%s\n' "$out"
-std='(propext|Classical\.choice|Quot\.sound)'
-n=$(printf '%s\n' "$out" | grep -cE "(depends on axioms: \[$std(, $std)*\]|does not depend on any axioms)$" || true)
-[[ "$n" -eq 176 ]] || { echo "expected 176 theorems using at most the standard axioms, got $n" >&2; exit 1; }
-if grep -qiE '(^|[[:space:]])error:|sorryAx' <<<"$out"; then exit 1; fi
+# Lean may wrap long declaration names and axiom lists across several lines.
+# Match the complete inventory against the requested names and inspect each axiom.
+printf '%s\n' "$out" | python3 -c '
+import re, sys
+from pathlib import Path
+
+raw = sys.stdin.read()
+expected = re.findall(r"^#print axioms (\S+)$", Path("Axioms.lean").read_text(), re.M)
+if len(expected) != 176 or len(set(expected)) != len(expected):
+    sys.exit("unexpected Axioms.lean inventory")
+pattern = r"^\x27([^\x27\n]+)\x27 (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)$"
+found = re.findall(pattern, raw, re.M)
+if [name for name, _ in found] != expected or "sorryAx" in raw:
+    sys.exit("Lean axiom report differs from the requested inventory:\n" + raw)
+standard = {"propext", "Classical.choice", "Quot.sound"}
+for name, report in found:
+    axioms = [item.strip() for item in report.split(",")] if report else []
+    if set(axioms) - standard:
+        sys.exit(f"unexpected axiom in {name}: {axioms}")
+    detail = "depends on axioms: [" + ", ".join(axioms) + "]" if axioms else "does not depend on any axioms"
+    print(f"{name!r} {detail}")
+'
 echo 'PASS_MODE_COUNT_LEAN'
