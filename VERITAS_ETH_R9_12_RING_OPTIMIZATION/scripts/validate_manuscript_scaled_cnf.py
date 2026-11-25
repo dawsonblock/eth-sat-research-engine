@@ -305,6 +305,10 @@ def replay(certificate,*,max_seconds=600):
         need(extension_degree<=16,'INCONCLUSIVE_RESOURCE_LIMIT: extension field oracle cap')
         delta=next(d for d in range(1,s+1) if d**10>=s**9)
         params=dict(s=s,C=1,lambda_value=lam,extension_degree=extension_degree,leaf_threshold=H,degree_limit=delta)
+        recorded = report.get('finite_parameters')
+        need(type(recorded) is dict, 'finite parameters object')
+        if 'strong_weights' in recorded:
+            params['strong_weights'] = False
         expected=dict(route='EXPERIMENTAL_SCALED_CNF',inner_route='EXPERIMENTAL_CERTIFIED_RECURSION',
             tensor_status='PASS_EXPERIMENTAL_CERTIFIED_RECURSION',encoding='CLAUSE_EQUALITY_TREE_SUBDIVISION',
             encoded_wires=encoded_wires,precision=p,ell=1,unused_variables=unused,extension_degree=extension_degree,

@@ -6,12 +6,13 @@ command -v lake >/dev/null || { echo 'Install elan with leanprover/lean4:v4.35.0
 if grep -nE '\b(sorry|admit)\b|^axiom ' ModeCount/*.lean; then
   echo 'sorry, admit or axiom present' >&2; exit 1
 fi
+python3 ../scripts/extract_schedule_kernels.py
 lake exe cache get >/dev/null
 lake build
 out=$(lake env lean Axioms.lean 2>&1)
 printf '%s\n' "$out"
 std='(propext|Classical\.choice|Quot\.sound)'
 n=$(printf '%s\n' "$out" | grep -cE "(depends on axioms: \[$std(, $std)*\]|does not depend on any axioms)$" || true)
-[[ "$n" -eq 122 ]] || { echo "expected 122 theorems using at most the standard axioms, got $n" >&2; exit 1; }
+[[ "$n" -eq 156 ]] || { echo "expected 156 theorems using at most the standard axioms, got $n" >&2; exit 1; }
 if grep -qiE '(^|[[:space:]])error:|sorryAx' <<<"$out"; then exit 1; fi
 echo 'PASS_MODE_COUNT_LEAN'

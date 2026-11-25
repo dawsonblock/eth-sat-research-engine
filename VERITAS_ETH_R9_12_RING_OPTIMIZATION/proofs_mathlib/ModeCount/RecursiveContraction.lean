@@ -75,7 +75,7 @@ private theorem liftEntry_section (F : twoIntegral[X]) (ell p : ℕ) :
 
 /-- Child inputs use lifts at their creation precision. Numerical correctness
 is independent of the choice of representatives. -/
-private noncomputable def childInput {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
+noncomputable def childInput {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
     (depth p : ℕ) (H : ChildNetwork E V P (Working F ell p)) : Input F ell :=
   {E := E, V := V, Q := P, graph := mapNetwork H (liftEntry F ell p), p := p, depth := depth}
 
@@ -88,16 +88,25 @@ private theorem child_direct {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
   exact @contraction_of_lift (RingUV F ell) (Working F ell p) E V P _
     (fun x y : E => Classical.propDecidable (x=y)) _ _ _ _ _ _ (liftEntry_section F ell p) H
 
-private theorem Active.smaller (D : Active T) (t ht ha) (g : Fin 64) :
+theorem Active.child_wire_bound (D : Active T) (t ht ha) (g : Fin 64) :
     let N := D.layout t ht ha
-    Fintype.card {e : T.E ⊕ T.E //
-      label (rowGroup T.graph N.groups) (columnGroup T.graph N.groups) e = g} < T.wires := by
+    32 * Fintype.card {e : T.E ⊕ T.E //
+      label (rowGroup T.graph N.groups) (columnGroup T.graph N.groups) e = g} ≤ 3*T.wires := by
   dsimp only
   let i : Fin D.a := ⟨(D.layout t ht ha).i,(D.layout t ht ha).active⟩
   have eq : (D.layout t ht ha).groups = fun v => D.labels v i := funext (D.groupLabel t ht ha)
   rw [eq]
   exact (child_decreases (TensorGraph.mk T.graph.vertex T.graph.packet) _ _
-    D.loadBound D.inventory D.packing (D.positive.trans_le D.sizeBound) i g).2
+    D.loadBound D.inventory D.packing (D.positive.trans_le D.sizeBound) i g).1
+
+private theorem Active.smaller (D : Active T) (t ht ha) (g : Fin 64) :
+    let N := D.layout t ht ha
+    Fintype.card {e : T.E ⊕ T.E //
+      label (rowGroup T.graph N.groups) (columnGroup T.graph N.groups) e = g} < T.wires := by
+  have := D.child_wire_bound t ht ha g
+  have := D.positive.trans_le D.sizeBound
+  dsimp only at *
+  omega
 
 private noncomputable def Active.polynomial (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p) (t : ℚ) (ht : t ∈ grid (D.a+1) (2^D.a))

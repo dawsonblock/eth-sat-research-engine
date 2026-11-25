@@ -33,7 +33,8 @@ def test_active_pipeline_independent_integer_and_point_oracles(certificate):
 
 
 @pytest.mark.parametrize('mutation', ['point','missing','duplicate','root','polynomial',
-    'packet','counter','scope','precision','input','child_summary','parameters','boolean_parameter'])
+    'packet','counter','scope','precision','input','child_summary','parameters','boolean_parameter',
+    'unsupported_weights','untyped_weights'])
 def test_independent_replay_rejects_tampering(certificate,mutation):
     c=deepcopy(certificate)
     if mutation=='point':
@@ -49,6 +50,8 @@ def test_independent_replay_rejects_tampering(certificate,mutation):
     elif mutation=='precision':c['events'][1]['precision']-=1
     elif mutation=='input':c['fixture']['row'][0][0]^=1
     elif mutation=='child_summary':c['leaf_summary']['wire_counts']=[0]
+    elif mutation=='unsupported_weights':c['report']['parameters']['strong_weights']=True
+    elif mutation=='untyped_weights':c['report']['parameters']['strong_weights']=0
     elif mutation=='parameters':c['report']['parameters']['leaf_threshold']=999
     elif mutation=='boolean_parameter':c['report']['parameters']['C']=True
     with pytest.raises(ReplayError):replay(c)

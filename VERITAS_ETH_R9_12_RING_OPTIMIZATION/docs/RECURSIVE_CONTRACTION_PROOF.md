@@ -298,9 +298,10 @@ and the stated size and depth conditions.
 A cardinality bound does not account for the cost of generating each vector,
 storing evidence, or evaluating an implicit child tensor. The Lean sum is
 defined by filtering the ambient Cartesian product. The Python iterator
-carries and resets exponents under the weight constraint. The remaining complexity obligations include the full
-schedule's branch and precision invariants, a costed streaming implementation,
-total bit operations, and peak live storage.
+carries and resets exponents under the weight constraint. The subsequent schedule and source-refinement work discharges the path and
+large-size packing premises, derives the per-call arity, and bounds modular
+recovery storage. See [the executable contraction plan](EXECUTABLE_CONTRACTION_PLAN.md)
+for the theorem statements and remaining work on the full trace and heap.
 
 ## Reproduction
 

@@ -5,6 +5,8 @@ There is no finite-experiment a<=3 restriction and no substituted leaf size.
 from dataclasses import dataclass
 from math import isqrt
 
+from .schedule_arithmetic import jet_height, jet_order, jet_precision, level_width
+
 
 def natural(n, name, minimum=0):
     if type(n) is not int or n < minimum:
@@ -57,10 +59,10 @@ class Schedule:
 
     def at(self, depth):
         natural(depth, 'depth')
-        u = 0 if depth>=self.lam.bit_length() else self.lam//(131072 << depth)
+        u = level_width(self.lam, depth)
         # Floors eventually vanish; avoid work proportional to an irrelevant
         # enormous supplied depth.
-        a = 2*sum(self.lam//(131072 << j)
+        a = 2*sum(level_width(self.lam, j)
                   for j in range(min(depth+1, self.lam.bit_length())))
         return a, u
 
@@ -106,9 +108,9 @@ def hermite_nodes(M, a, u, p):
         natural(value, name, 1)
     if u > min(M, a):
         raise ValueError('requires 1<=u<=min(M,a)')
-    L, h = 1 << a, (3*M+u-1)//u
+    L, h = 1 << a, jet_height(M, u)
     for t in range(-L, L):
         if t:
             i = (abs(t)&-abs(t)).bit_length()-1
             if i < u:
-                yield Node(t, i, h*(u-i), p+8*h*(L >> i)+8*M*(a+1))
+                yield Node(t, i, jet_order(h, u, i), jet_precision(p, h, L, i, M, a))

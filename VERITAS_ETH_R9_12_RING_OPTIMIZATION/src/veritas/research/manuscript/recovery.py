@@ -42,6 +42,38 @@ def full_jet_loss(M, a, u, i):
     return outer_loss + (h*k - 1)*(n+1)
 
 
+class ScaledAccumulator:
+    """Store 2**guard times each jet sum modulo 2**(precision+guard)."""
+
+    def __init__(self, ring, guard):
+        width = ring.p + guard
+        ring.budget.bits(width, 'scaled Hermite coordinate')
+        self.guard = guard
+        self.modulus = 1 << width
+        self.mask = self.modulus - 1
+        self.totals = [[0] * ring.e for _ in range(ring.ell)]
+
+    def add(self, weight, coefficient, budget):
+        denom = weight.denominator
+        loss = (denom & -denom).bit_length() - 1
+        if loss > self.guard:
+            raise ArithmeticError('Hermite weight exceeds accumulator precision')
+        odd = (denom >> loss) & self.mask
+        unit = pow(odd, -1, self.modulus)
+        scaled = ((weight.numerator & self.mask) * unit) & self.mask
+        scaled = (scaled << (self.guard - loss)) & self.mask
+        for row, values in zip(self.totals, coefficient):
+            for k, value in enumerate(values):
+                budget.tick()
+                row[k] = (row[k] + scaled * (value & self.mask)) & self.mask
+
+    def result(self):
+        low_bits = (1 << self.guard) - 1
+        if any(value & low_bits for row in self.totals for value in row):
+            raise ArithmeticError('nonintegral reconstructed contraction')
+        return tuple(tuple(value >> self.guard for value in row) for row in self.totals)
+
+
 def evaluate_scalar(polynomial,x,ring):
     out=ring.zero_scalar
     for c in reversed(polynomial):out=ring.scalar_add(ring.scalar_mul(out,x),c)
@@ -87,10 +119,11 @@ def recover(M,a,u,target_ring,evaluate_point,*,experimental_precision=False):
         # The last scaled-jet weight attains the guard exactly.
         nodes = tuple(replace(node, precision=target_ring.p +
                               full_jet_loss(M, a, u, node.valuation)) for node in nodes)
-    totals=[[Fraction(0) for _ in range(target_ring.e)] for _ in range(target_ring.ell)]
+    guard_by_level = {i: full_jet_loss(M, a, u, i) for i in range(u)}
+    accumulator = ScaledAccumulator(target_ring, max(guard_by_level.values()))
     for node in nodes:
         weights=functional(node,nodes,2*L,degree,budget)
-        guard = full_jet_loss(M, a, u, node.valuation)
+        guard = guard_by_level[node.valuation]
         if len(weights) == node.multiplicity:
             denominator = weights[-1].denominator
             if (denominator & -denominator).bit_length() - 1 != guard:
@@ -102,15 +135,5 @@ def recover(M,a,u,target_ring,evaluate_point,*,experimental_precision=False):
         ring=Ring(node.precision,target_ring.f,target_ring.ell,budget)
         polynomial=interpolate_values(degree,ring,lambda z:evaluate_point(node,z,ring))
         for coefficient,weight in zip(polynomial,weights):
-            for j,row in enumerate(coefficient):
-                for k,value in enumerate(row):
-                    budget.tick();totals[j][k]+=weight*value
-                    budget.bits(totals[j][k].numerator.bit_length()+totals[j][k].denominator.bit_length(),'Hermite rational coordinate')
-    output=[];modulus=1 << target_ring.p
-    for row in totals:
-        out=[]
-        for value in row:
-            if not value.denominator&1:raise ArithmeticError('nonintegral reconstructed contraction')
-            out.append(value.numerator*pow(value.denominator,-1,modulus)%modulus)
-        output.append(tuple(out))
-    return tuple(output)
+            accumulator.add(weight, coefficient, budget)
+    return accumulator.result()

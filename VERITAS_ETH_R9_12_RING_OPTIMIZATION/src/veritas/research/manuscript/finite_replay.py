@@ -51,8 +51,12 @@ def replay(certificate):
         _require(report.get(key) is False,'unauthorized qualification')
     expected_parameters=dict(s=2,C=1,lambda_value=1,extension_degree=4,
                              leaf_threshold=2,degree_limit=2)
-    _require(report.get('parameters')==expected_parameters and
-             all(type(value) is int for value in report['parameters'].values()),
+    parameters = report.get('parameters')
+    _require(type(parameters) is dict, 'schedule parameter metadata mismatch')
+    # V1 predates this flag. Its tuple oracle checks the original weights.
+    _require(parameters.get('strong_weights', False) is False, 'unsupported mode weights')
+    numeric = {key: value for key, value in parameters.items() if key != 'strong_weights'}
+    _require(numeric == expected_parameters and all(type(value) is int for value in numeric.values()),
              'schedule parameter metadata mismatch')
     expected_scaling=dict(a=1,u=1,radix=2,active_depth=1,column_label_shift=1,
         precision_policy='EXACT_HERMITE_FUNCTIONAL_DENOMINATOR_LOSS',
