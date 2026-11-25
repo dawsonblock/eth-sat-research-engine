@@ -5,6 +5,8 @@ Separate from the 41-module core-Lean gate in `proofs/`. Run
 requires every listed theorem to depend only on `propext`,
 `Classical.choice` and `Quot.sound`.
 
+See the [recursive contraction proof](../docs/RECURSIVE_CONTRACTION_PROOF.md) for the all-depth correctness statement, its admissibility conditions and its relation to the Python executor.
+
 ## Proved
 
 | Theorem | Statement | Paper label |

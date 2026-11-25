@@ -1,10 +1,9 @@
 # Recursive contraction and tapered precision
 
-This note specifies the mathematical algorithm at revision
-`c0865be78b8f4e810c6cb549b0a0c17523c95c9c` with the accompanying proof changes.
+This note uses the manuscript vendored at revision
+`c0865be78b8f4e810c6cb549b0a0c17523c95c9c` and the Lean modules in this tree.
 Equation labels below refer to `paper/quantitative-contraction.tex`. The argument is
-for exact arithmetic. Correspondence to the Python program and the complete Lean
-theorem remain open.
+for exact arithmetic over the specified coefficient algebra.
 
 ## Recovering a lifted parent from local jets
 
@@ -231,16 +230,77 @@ after multiplying tensor entries, including any mixed U,V contributions.
 | Creation-time coefficients in the two-variable quotient | `Creation.reduce_coordinate`, `Creation.freeze_coordinate` |
 | Executable | `src/veritas/research/manuscript/{recovery,cauchy,modes,children,executor}.py` |
 
-The remaining end-to-end obligation is to build these typed layouts from
-every admissible raw network and show that the normalized U,V polynomial
-for each node is the reduction of that same network's lifted deformation.
-The descendants must supply their values at the requested precision, including
-the full ring maps, layout bijections and a verified construction of the defining polynomial and grid capacity
-at the requested sizes. The resulting jets can then be used in the parent recovery
-theorem in a single induction on the actual number of wires. The separate
-cost-absorption results also require a branch and bit-cost bound for that
-evaluator. The source currently has no general executable refinement, time
-bound or space bound.
+## From a raw multigraph to recursive recovery
+
+`Creation.integralKernel_map` clears the integer derivative in the integral
+lift and proves equality to the shifted rational Cauchy polynomial. At
+every node, `Creation.raw_lift_equality` then derives each Hasse coefficient
+of the frozen network. It applies the coordinate map after multiplying the
+vertex entries. This includes all interactions between the two algebra axes.
+
+`RawLayout.raw_point_dense` classifies each column occurrence by packet,
+owner and residue. Local columns enter the same-group sum exactly once.
+Each occupied foreign tile contributes its crossing columns. The construction
+retains the distinction between the row and column end of each wire.
+`Creation.grouped_weight` transports the original graph's entries to the
+groups and retains isolated vertices. The sum in `RawLayout.networkSampleWith`
+constructs the child graphs and evaluates each through a continuation.
+`Creation.node_from_children` reconstructs the reduced network polynomial
+from those samples. `Creation.parent_from_children` uses only active
+Hermite nodes, at their own working precisions, to recover every coordinate
+of the input contraction modulo its requested power of two.
+
+`Creation.run_correct` proves by induction on the wire count that the formal
+evaluator returns the reduction of the direct Boolean contraction. The
+induction hypothesis supplies the value of each child passed to the continuation.
+`Creation.contraction_of_lift` justifies reading that value at creation
+precision. The load and padded-inventory bounds give
+`32 * childWires ≤ 3 * parentWires`. Combining recovered coordinates in both
+monic polynomial bases gives equality of entire ring elements.
+
+`Creation.scheduled_contraction` starts with a finite multigraph, a monic
+integer defining polynomial of positive degree irreducible modulo two,
+a positive truncation length, and a schedule choosing the direct branch
+or an active request. Each active request specifies numerical bounds on
+the graph, its precision, and the capacity of the binary sample grid.
+It supplies no packet addresses, child values or interpolation identities.
+`PacketAddress.admissible_packets` gives distinct addresses to all real
+occurrences, including parallel edges. The construction exchanges orientation
+and copy bits in unequal coordinates. Equal-symbol coordinates retain their
+copy bits. `Creation.buildActive` takes the resulting labels and addresses,
+uses the occupied tiles, and constructs the active-node grids. This constructor
+selects the stronger initial weight a+1−i. The recursion theorem also accepts
+the original weight 1. The Python option `strong_weights=True` selects
+the stronger weight there.
+
+## Complexity and executable correspondence
+
+The Lean evaluator is a mathematical definition. Its label assignment and
+coefficient sections use classical choice. The Python executor uses a
+conditional-expectation labeler, a particular packet numbering, canonical
+integer representatives, and a weighted odometer. Its default odometer emits
+exponent vectors with cost below the node precision. Its certified variant
+also enforces source and target support restrictions.
+The proof permits different copy orderings and sums over occupied foreign
+tiles. Transferring this correctness theorem to the Python source requires
+a refinement proof through these representations and control flow.
+
+`RawLayout.retained_count` bounds the cardinality of the filtered tuple
+set occurring in the child sum. It encodes complete exponent vectors in the
+positive-weight enumerator and bounds the number of tags at a fixed weight.
+The explicit group indices give a conservative factor of 64 squared in
+that multiplicity. Under the checked packing bound and the precision inequality
+`p_t u ≤ C M D`, `RawLayout.retained_paper_bound` bounds the number of
+retained vectors in the actual sample by `exp(128 π √C M / √u)`.
+For the manuscript parameters, `RawLayout.scheduled_retained_bound` derives
+the precision inequality with C = 34 from the entering precision envelope
+and the stated size and depth conditions.
+A cardinality bound does not account for the cost of generating each vector,
+storing evidence, or evaluating an implicit child tensor. The Lean sum is
+defined by filtering the ambient Cartesian product. The Python iterator
+carries and resets exponents under the weight constraint. The remaining complexity obligations include the full
+schedule's branch and precision invariants, a costed streaming implementation,
+total bit operations, and peak live storage.
 
 ## Reproduction
 

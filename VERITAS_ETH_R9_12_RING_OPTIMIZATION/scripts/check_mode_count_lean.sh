@@ -12,6 +12,6 @@ out=$(lake env lean Axioms.lean 2>&1)
 printf '%s\n' "$out"
 std='(propext|Classical\.choice|Quot\.sound)'
 n=$(printf '%s\n' "$out" | grep -cE "(depends on axioms: \[$std(, $std)*\]|does not depend on any axioms)$" || true)
-[[ "$n" -eq 98 ]] || { echo "expected 98 theorems using at most the standard axioms, got $n" >&2; exit 1; }
+[[ "$n" -eq 122 ]] || { echo "expected 122 theorems using at most the standard axioms, got $n" >&2; exit 1; }
 if grep -qiE '(^|[[:space:]])error:|sorryAx' <<<"$out"; then exit 1; fi
 echo 'PASS_MODE_COUNT_LEAN'
