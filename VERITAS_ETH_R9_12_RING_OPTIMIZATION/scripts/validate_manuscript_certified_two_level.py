@@ -216,6 +216,33 @@ def _child(graph,p,kernel,beta,group):
     return inherited
 
 
+def _recovery_weights(ring):
+    """Lagrange interpolation composed with 128 times the two-node functional.
+
+    For the -1 node the scaled Hermite weights are 64, 10, 1. At +1
+    the odd coefficient changes sign. Terms of order three have zero weight.
+    """
+    nodes = [tuple((i >> j) & 1 for j in range(4)) for i in range(4)]
+    weights = {-1: [], 1: []}
+    for i, x in enumerate(nodes):
+        polynomial = [ring.one]
+        denominator = ring.one
+        for j, y in enumerate(nodes):
+            if j == i:
+                continue
+            denominator = ring.mul(denominator, ring.sub(x, y))
+            shifted = [ring.zero, *polynomial]
+            for degree, coefficient in enumerate(polynomial):
+                shifted[degree] = ring.sub(shifted[degree], ring.mul(y, coefficient))
+            polynomial = shifted
+        inverse = ring.inverse(denominator)
+        for t in weights:
+            even = ring.add(ring.mul(ring.elem([64]), polynomial[0]), polynomial[2])
+            odd = ring.mul(ring.elem([-10 * t]), polynomial[1])
+            weights[t].append(ring.mul(inverse, ring.add(even, odd)))
+    return weights
+
+
 def replay(certificate):
     _need(certificate.get('schema')=='VERITAS_CERTIFIED_ZERO_TWO_LEVEL_V1','unknown certificate schema')
     fixture=certificate['fixture'];report=certificate['report'];events=certificate['events']
@@ -255,6 +282,7 @@ def replay(certificate):
     expected_families=['NONZERO_OTHER_CHANNEL_HAS_EMPTY_SOURCE',
                        'POSITIVE_GEOMETRIC_EXPONENT_AT_SLOT_ZERO',
                        'TARGET_AFFINE_DEGREE_EXCEEDS_ONE']
+    weights_by_precision = {}
     cursor=0;calls=points=leaves=active=covered=0
     def take(kind):
         nonlocal cursor
@@ -275,20 +303,30 @@ def replay(certificate):
         if depth==2:
             event=take('leaf');leaves+=1
             _need(event['depth']==depth and event['precision']==p and event['wires']==1,'bad leaf metadata')
-            _need(_canonical(event['result'],p)==_exact(graph,p),'independent leaf mismatch')
-            return
+            value = _canonical(event['result'],p)
+            _need(value==_exact(graph,p),'independent leaf mismatch')
+            return value
         event=take('active');active+=1
         expected=dict(kind='active',depth=depth,precision=p,wires=1,a=1,u=1,radix=2,
                       defining_polynomial=19,packets=expected_packets,
                       labels=[dict(vertex_index=i,side=v['side'],word=[0 if v['side']=='row' else 1])
                               for i,v in enumerate(graph)])
         _need(event==expected,'active geometry/preconditions mismatch')
+        q = p + 7
+        ring = ExtensionRing(q, 19)
+        if q not in weights_by_precision:
+            weights_by_precision[q] = _recovery_weights(ring)
+        scaled = (ring.zero, ring.zero)
         for t in (-1,1):
             for index in range(4):
-                q=p+7;ring=ExtensionRing(q,19);z=tuple((index>>j)&1 for j in range(4))
+                z=tuple((index>>j)&1 for j in range(4))
                 kernel=_kernel(t,z,ring)
+                sample = (ring.zero, ring.zero)
                 for beta in (0,1):
-                    for group in (0,1):visit(_child(graph,q,kernel,beta,group),q,depth+1)
+                    factors = [visit(_child(graph,q,kernel,beta,group),q,depth+1)
+                               for group in (0,1)]
+                    product = _jet_mul(*factors, ring)
+                    sample = tuple(ring.add(a,b) for a,b in zip(sample,product))
                 point=take('point');points+=1
                 count=_formal_count(q);covered+=count-2
                 _need(point['depth']==depth and point['precision']==q and point['t']==t and
@@ -297,13 +335,20 @@ def replay(certificate):
                     formal_channels_per_weight=4,formal_mode_count=4*(q-1),formal_tuple_count=count,
                     retained_tuple_count=2,certified_zero_tuple_count=count-2,families=expected_families)
                 _need(point['zero_certificate']==expected_cert,'zero-family coverage mismatch')
-                _need(_canonical(point['result'],q)==_point_exact(graph,q,kernel),'independent point mismatch')
+                _need(_canonical(point['result'],q)==sample,'point differs from child products')
+                _need(sample==_point_exact(graph,q,kernel),'independent point mismatch')
+                weight = weights_by_precision[q][t][index]
+                scaled = tuple(ring.add(a,ring.mul(weight,b)) for a,b in zip(scaled,sample))
         recovered=take('recovered')
         _need(recovered['depth']==depth and recovered['precision']==p and recovered['wires']==1,'bad recovery metadata')
-        _need(_canonical(recovered['result'],p)==_exact(graph,p),'independent recovered node mismatch')
-    visit(graph,2,0)
+        _need(all(c % 128 == 0 for row in scaled for c in row),'nonintegral scaled recovery')
+        value = tuple(tuple(c // 128 for c in row) for row in scaled)
+        _need(_canonical(recovered['result'],p)==value,'recovery differs from child samples')
+        _need(value==_exact(graph,p),'independent recovered node mismatch')
+        return value
+    root = visit(graph,2,0)
     _need(cursor==len(events),'extra transcript events')
-    _need(_canonical(report['result'],2)==_exact(graph,2),'root mismatch')
+    _need(_canonical(report['result'],2)==root,'root mismatch')
     ledger=report['ledger']
     _need((ledger['calls'],ledger['interpolation_points'],ledger['exponent_tuples'],ledger['maximum_depth'])==
           (1057,264,528,2),'execution counts mismatch')

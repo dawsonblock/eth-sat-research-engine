@@ -37,16 +37,19 @@ structure NodeLayout (H : ChildNetwork E V Q (RingUV F ell)) (G : Type*)
 noncomputable def NodeLayout.polynomial {H : ChildNetwork E V Q (RingUV F ell)}
     {a n p : ℕ} {pkt : E → P} {sl : E → Fin (2^a)} (layout : NodeLayout H G a n p pkt sl) :=
   PointInterpolation.newton (nodeSample H layout.groups a n layout.i p layout.weight pkt sl
-    (reduceUV (reduceScalar p) F ell)) layout.points
+    (reduceUV (reduceScalar p) F ell)) layout.points.reverse
 
 theorem NodeLayout.correct {H : ChildNetwork E V Q (RingUV F ell)}
     {a n p : ℕ} {pkt : E → P} {sl : E → Fin (2^a)} (layout : NodeLayout H G a n p pkt sl) :
     layout.polynomial = (rawPolynomial (F := F) (ell := ell) a n pkt sl (tensorWeight H)).map
       (reduceUV (reduceScalar p) F ell) := by
   letI := layout.nontrivial
+  have units : layout.points.reverse.Pairwise (fun x y => IsUnit (x-y)) :=
+    List.pairwise_reverse.mpr (layout.unitDifferences.imp (fun h => by
+      simpa only [neg_sub] using h.neg))
   exact node_from_children H layout.groups a n layout.i p layout.weight pkt sl _
     layout.active layout.oddNode layout.orientation (working_nil p) layout.weightBound
-    layout.points layout.unitDifferences layout.capacity
+    layout.points.reverse units (by simpa using layout.capacity)
 
 def height (M u : ℕ) := (3*M+u-1)/u
 noncomputable def nodePrecision (M a u p : ℕ) (t : ℚ) := p+allowance a M (height M u) t

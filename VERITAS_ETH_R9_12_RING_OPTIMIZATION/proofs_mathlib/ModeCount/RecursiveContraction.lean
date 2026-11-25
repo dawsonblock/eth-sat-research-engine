@@ -1,6 +1,8 @@
 import ModeCount.ParentFromChildren
 import ModeCount.ChildLift
 import ModeCount.ChildDecrease
+import ModeCount.NewtonArrays
+import ModeCount.LeafLoop
 
 namespace ModeCount.Creation
 open Finset Polynomial Hermite Packet RawLayout
@@ -38,6 +40,14 @@ attribute [instance] Input.edges Input.rows Input.columns
 noncomputable def Input.wires (T : Input F ell) := Fintype.card T.E
 noncomputable def Input.direct (T : Input F ell) :=
   reduceUV (reduceScalar T.p) F ell T.graph.contract
+
+/-- Read local entries at the target precision while enumerating wire words. -/
+noncomputable def Input.leaf (T : Input F ell) : Working F ell T.p :=
+  LeafLoop.run (mapNetwork T.graph (reduceUV (reduceScalar T.p) F ell))
+    (Fintype.equivFin T.E) (Fintype.equivFin (T.V ⊕ T.Q)).symm
+
+theorem Input.leaf_eq (T : Input F ell) : T.leaf = T.direct := by
+  rw [Input.leaf, LeafLoop.run_eq, contract_map, Input.direct]
 
 /-- Conditions used by the active constructor. The decrease follows from
 directed-class loads and the padded inventory for the graph being visited. -/
@@ -125,7 +135,7 @@ private noncomputable def Active.polynomial (D : Active T)
       (fun g H => rec (childInput (T.depth+1) p H) (D.smaller t ht ha g))
       ((range (2^(D.a+1))).image (signedNode (2^D.a))) (D.a+1) p N.weight
       (signedNode (2^D.a) n) (q X) (q (C (oddInverse (D.a+1) (2^D.a))))
-  PointInterpolation.newton sample N.points
+  NewtonArrays.interpolate sample N.points
 
 private theorem Active.polynomial_correct (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p)
@@ -146,7 +156,7 @@ private theorem Active.polynomial_correct (D : Active T)
       exact h _
   unfold Active.polynomial
   dsimp only
-  rw [cb]
+  rw [cb, NewtonArrays.interpolate_eq]
   rfl
 
 /-- The continuation is called only on graphs with strictly fewer wires. -/
@@ -179,7 +189,7 @@ A policy selects the direct base case or a particular admissible layout. -/
 noncomputable def run (monic : F.Monic) (plan : (T : Input F ell) → Option (Active T))
     (T : Input F ell) : Working F ell T.p :=
   match plan T with
-  | none => T.direct
+  | none => T.leaf
   | some D => D.step monic (fun U _ => run monic plan U)
 termination_by T.wires
 decreasing_by assumption
@@ -190,7 +200,7 @@ theorem run_correct (monic : F.Monic) (plan : (T : Input F ell) → Option (Acti
   | h T ih =>
     rw [run]
     split
-    · rfl
+    · exact T.leaf_eq
     · apply Active.step_correct
       exact ih
 

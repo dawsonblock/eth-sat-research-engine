@@ -178,3 +178,33 @@ def test_stronger_crossing_weight_keeps_exact_point_contraction():
     assert sum(1 for _ in domain.tuples()) == domain.count() < Domain(layout, point, b).count()
     assert point_contraction(network, layout, domain, ring, lambda graph, p:
         direct(graph, Ring(p, point.f, point.ell, b)), require_bounds=False) == independent_half_edges(network, point)
+
+
+def test_precision_reuse_preserves_budget_and_validation(monkeypatch):
+    from veritas.research.manuscript.resources import Budget, Limits, ResourceLimit
+    from veritas.research.manuscript.ring import Ring
+    import pytest
+
+    budget = Budget()
+    ring = Ring(7, 19, 2, budget)
+    assert ring.at_precision(7) is ring
+    lower = ring.at_precision(3)
+    assert lower == Ring(3, 19, 2, budget)
+    assert lower.budget is budget
+    for invalid in (7.0, True, 0):
+        with pytest.raises(ValueError):
+            ring.at_precision(invalid)
+    for limits in (Limits(max_items=7), Limits(max_integer_bits=6)):
+        budget.limits = limits
+        with pytest.raises(ResourceLimit) as reused:
+            ring.at_precision(7)
+        with pytest.raises(ResourceLimit) as fresh:
+            Ring(7, 19, 2, budget)
+        assert str(reused.value) == str(fresh.value)
+    assert budget.work == 0
+    from veritas.research.manuscript import resources
+    budget.limits = Limits(max_seconds=1)
+    monkeypatch.setattr(resources, "monotonic", lambda: budget.started + 2)
+    for p in (7, 3):
+        with pytest.raises(ResourceLimit, match="elapsed-time allowance exhausted"):
+            ring.at_precision(p)

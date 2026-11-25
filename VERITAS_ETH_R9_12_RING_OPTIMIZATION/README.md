@@ -12,9 +12,15 @@ selection. Set the variable before starting the process. To replay the compariso
 run `PYTHONPATH=src python scripts/benchmark_manuscript_ring.py` after the in-place build.
 It times a fixed-density model count and a finite two-level recursive producer, checks the
 work ledgers and event digests, and independently replays each recursive transcript.
-The native kernel uses unsigned arithmetic through 64 bits and arbitrary-precision
-Boost integers above that threshold. Its source and binary require separate refinement
-before attributing a formal correctness or complexity theorem to the compiled solver.
+The native kernel uses unsigned arithmetic through 64 bits and Boost integers above
+that threshold. At import the extension checks its embedded source digest against
+the packaged C++ file. Run the ring-allocation comparison with
+`PYTHONPATH=src python scripts/benchmark_manuscript_ring.py --ring-reuse`.
+The Lean proof `ModeCount.NativeJet.working_product` interprets both branches and
+truncated jet multiplication in the working ring. The native index extractor checks the
+three array expressions and pins the surrounding C++ source. The compiler, Boost and
+CPython semantics remain part of the trust boundary.
+See [the refinement note](docs/NATIVE_RECURSION_REFINEMENT.md) for the statements and reproduction commands.
 
 # R9.11 — replay portability and bounded generalization (partial)
 

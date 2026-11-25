@@ -43,3 +43,33 @@ def test_native_argument_validation():
             native.scalar_mul(a, b, bits, p)
     with pytest.raises(TypeError):
         native.scalar_mul((object(),), (1,), (1,), 65)
+
+
+def test_compiled_source_matches_packaged_source():
+    from hashlib import sha256
+    from importlib.resources import files
+
+    source = files(arithmetic.__package__).joinpath("_ring_cpp.cpp").read_bytes()
+    assert native.source_sha256 == sha256(source).hexdigest()
+
+
+def test_loader_refuses_stale_binary(monkeypatch):
+    monkeypatch.setenv("VERITAS_RING_BACKEND", "cpp")
+    monkeypatch.setattr(native, "source_sha256", "0" * 64)
+    with pytest.raises(ImportError, match="binary and packaged C\\+\\+ source differ"):
+        arithmetic._select_native_multiplier()
+
+
+def test_native_index_extraction_detects_drift():
+    from pathlib import Path
+    import runpy
+
+    root = Path(__file__).resolve().parents[1]
+    extractor = runpy.run_path(str(root / "scripts/extract_native_product.py"))
+    source = extractor["SOURCE"].read_text()
+    expected = extractor["OUTPUT"].read_text()
+    translate = extractor["translate"]
+    assert translate(source) == expected
+    assert translate(source.replace("product[i + j]", "product[i * j]")) != expected
+    with pytest.raises(ValueError, match="control flow"):
+        translate(source.replace("if (top == 0)", "if (top != 0)"))

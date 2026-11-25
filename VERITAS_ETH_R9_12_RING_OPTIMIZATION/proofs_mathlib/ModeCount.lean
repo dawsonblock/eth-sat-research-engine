@@ -52,3 +52,6 @@ import ModeCount.ReturnedPacking
 import ModeCount.WordScoreRefinement
 import ModeCount.ConcreteRecursion
 import ModeCount.PackingResources
+import ModeCount.NativeScratch
+import ModeCount.NativeLeaf
+import ModeCount.PaddedCallCost

@@ -2,7 +2,6 @@
 from fractions import Fraction
 from dataclasses import replace
 from .parameters import hermite_nodes
-from .ring import Ring
 
 
 def functional(node,nodes,alpha,degree,budget):
@@ -132,7 +131,7 @@ def recover(M,a,u,target_ring,evaluate_point,*,experimental_precision=False):
             loss=(weight.denominator&-weight.denominator).bit_length()-1
             if loss > guard:raise ArithmeticError('scaled jet exceeds the exact loss')
             if node.precision<target_ring.p+loss:raise ArithmeticError('tapered precision is insufficient')
-        ring=Ring(node.precision,target_ring.f,target_ring.ell,budget)
+        ring=target_ring.at_precision(node.precision)
         polynomial=interpolate_values(degree,ring,lambda z:evaluate_point(node,z,ring))
         for coefficient,weight in zip(polynomial,weights):
             accumulator.add(weight, coefficient, budget)

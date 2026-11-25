@@ -116,4 +116,10 @@ PyMethodDef methods[] = {
 };
 PyModuleDef module = {PyModuleDef_HEAD_INIT, "_ring_cpp", nullptr, -1, methods};
 }
-PyMODINIT_FUNC PyInit__ring_cpp() { return PyModule_Create(&module); }
+PyMODINIT_FUNC PyInit__ring_cpp() {
+    Owned instance(PyModule_Create(&module));
+    if (!instance || PyModule_AddStringConstant(instance.get(), "source_sha256",
+                                                VERITAS_CPP_SOURCE_SHA256) < 0)
+        return nullptr;
+    return instance.release();
+}

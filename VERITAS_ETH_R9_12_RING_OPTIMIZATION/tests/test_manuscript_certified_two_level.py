@@ -153,3 +153,12 @@ def test_extra_event_fields_refused(implementation,certificate,kind):
 def test_label_transcript_tampering_refused(implementation,certificate):
     c=deepcopy(certificate);c['events'][0]['labels'][0]['word']=[1]
     with pytest.raises(ReplayError):implementation['replay'](c)
+
+
+def test_replay_checks_recovery_from_child_samples(implementation, certificate, monkeypatch):
+    env = implementation["replay"].__globals__
+    monkeypatch.setitem(env, "_recovery_weights", lambda ring: {
+        t: [ring.zero] * 4 for t in (-1, 1)
+    })
+    with pytest.raises(ReplayError, match="recovery differs from child samples"):
+        implementation["replay"](certificate)

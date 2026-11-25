@@ -4,7 +4,6 @@ from itertools import product
 from .cauchy import Kernel
 from .child_wires import child_wire_ids
 from .model import Network,Vertex
-from .ring import Ring
 from .source_moment import source_moment
 
 
@@ -29,7 +28,7 @@ class PacketTensor:
             raise ValueError('packet creation-time entry metadata mismatch')
         # Recompute at creation precision, then use those canonical integers.
         # Evaluating this recipe directly at target_ring.p would be incorrect.
-        r=Ring(point.precision,point.f,point.ell,target_ring.budget)
+        r=target_ring.at_precision(point.precision)
         ys=bits[:len(self.rows)];xs=bits[len(self.rows):]
         targeted=[];sourced=[]
         for mode,power in self.domain.packet_modes(self.packet,self.beta,r.budget):

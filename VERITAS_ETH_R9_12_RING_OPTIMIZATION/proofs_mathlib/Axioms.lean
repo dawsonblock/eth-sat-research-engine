@@ -198,3 +198,14 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.PacketOrdinal.packed_point
 #print axioms ModeCount.Creation.packed_recursive_contraction
 #print axioms ModeCount.WholeWord.polynomial_labeling_ticks
+
+#print axioms ModeCount.NativeProduct.native_correct
+#print axioms ModeCount.NativeProduct.scratch_bound
+#print axioms ModeCount.NewtonArrays.arrays_refine
+#print axioms ModeCount.NativeJet.working_product
+#print axioms ModeCount.NativeProduct.loop_counts
+#print axioms ModeCount.Creation.Input.leaf_eq
+#print axioms ModeCount.NativeJet.native_leaf
+#print axioms ModeCount.Creation.padded_calls_bound
+#print axioms ModeCount.NativeProduct.scratch_bits
+#print axioms ModeCount.NativeProduct.index_bounds

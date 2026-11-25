@@ -1,5 +1,8 @@
 """Exact unramified extension arithmetic and arbitrary finite V truncation."""
 from dataclasses import dataclass
+from hashlib import sha256
+from importlib import import_module
+from importlib.resources import files
 import os
 from veritas.research.eth_arithmetic.gf2 import is_irreducible, pow_mod
 from .parameters import natural
@@ -12,12 +15,15 @@ def _select_native_multiplier():
     if choice == "python":
         return None
     try:
-        from ._ring_cpp import scalar_mul
+        native = import_module("._ring_cpp", __package__)
     except ModuleNotFoundError as exc:
         if exc.name != __package__ + "._ring_cpp" or choice == "cpp":
             raise
         return None
-    return scalar_mul
+    source = files(__package__).joinpath("_ring_cpp.cpp").read_bytes()
+    if getattr(native, "source_sha256", None) != sha256(source).hexdigest():
+        raise ImportError("native ring binary and packaged C++ source differ")
+    return native.scalar_mul
 
 
 _native_mul = _select_native_multiplier()
@@ -59,10 +65,18 @@ class Ring:
             ('f_bits', tuple((self.f >> j) & 1 for j in range(e))),
         ):
             object.__setattr__(self, name, value)
+        self._check_limits()
+
+    def _check_limits(self):
         self.budget.bits(self.p, 'coefficient')
         self.budget.items(self.e*self.ell, 'ring element')
-        # Irreducibility is authenticated once at root construction; precision
-        # changes retain that same immutable defining polynomial.
+
+    def at_precision(self, p):
+        """Use the same extension, jet length and live execution budget."""
+        if type(p) is int and p == self.p:
+            self._check_limits()
+            return self
+        return Ring(p, self.f, self.ell, self.budget)
 
     def scalar(self, n): return (n & self.mask,)+(0,)*(self.e-1)
     def integer(self, n): return (self.scalar(n),)+(self.zero_scalar,)*(self.ell-1)
@@ -117,7 +131,7 @@ class Ring:
         p = 1
         while p < self.p:
             p = min(2*p,self.p)
-            r = Ring(p,self.f,self.ell,self.budget)
+            r = self.at_precision(p)
             out = r.scalar_mul(out,r.scalar_sub(r.scalar(2),r.scalar_mul(a,out)))
         if self.scalar_mul(a,out) != self.one_scalar:
             raise ArithmeticError('unit inverse failed')
