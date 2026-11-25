@@ -1,7 +1,26 @@
 """Exact unramified extension arithmetic and arbitrary finite V truncation."""
 from dataclasses import dataclass
+import os
 from veritas.research.eth_arithmetic.gf2 import is_irreducible, pow_mod
 from .parameters import natural
+
+
+def _select_native_multiplier():
+    choice = os.environ.get("VERITAS_RING_BACKEND", "auto")
+    if choice not in ("auto", "cpp", "python"):
+        raise ValueError("VERITAS_RING_BACKEND must be auto, cpp, or python")
+    if choice == "python":
+        return None
+    try:
+        from ._ring_cpp import scalar_mul
+    except ModuleNotFoundError as exc:
+        if exc.name != __package__ + "._ring_cpp" or choice == "cpp":
+            raise
+        return None
+    return scalar_mul
+
+
+_native_mul = _select_native_multiplier()
 
 
 def choose_polynomial(degree, budget):
@@ -61,6 +80,9 @@ class Ring:
     def scalar_mul(self, a, b):
         e = self.e
         self.budget.tick(2*e*e)
+        if (_native_mul is not None and type(a) is tuple and type(b) is tuple
+                and len(a) == e and len(b) == e):
+            return _native_mul(a, b, self.f_bits, self.p)
         out = [0]*(2*e-1)
         for i,x in enumerate(a):
             for j,y in enumerate(b):

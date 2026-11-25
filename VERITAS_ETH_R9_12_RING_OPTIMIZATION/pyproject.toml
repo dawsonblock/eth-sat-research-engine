@@ -42,6 +42,7 @@ veritas-r98 = "veritas.research.parent_child_r98.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"veritas.research.manuscript" = ["_ring_cpp.cpp"]
 "veritas" = ["web/*.html", "paper/*.tex", "paper/*.md", "binding/*.md", "binding/*.toml", "binding/*.json"]
 
 [tool.pytest.ini_options]

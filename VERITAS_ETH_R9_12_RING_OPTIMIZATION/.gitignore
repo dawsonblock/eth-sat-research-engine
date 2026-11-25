@@ -7,3 +7,5 @@ __pycache__/
 benchmark*.jsonl
 build/
 .ruff_cache/
+/src/veritas/research/manuscript/_ring_cpp*.so
+/src/veritas/research/manuscript/_ring_cpp*.pyd

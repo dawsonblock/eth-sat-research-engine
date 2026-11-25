@@ -1,3 +1,21 @@
+## C++ coefficient arithmetic
+
+The manuscript executor uses its C++ extension for scalar multiplication when installed.
+Build with a C++17 compiler, Python development headers and Boost.Multiprecision headers.
+Run `python -m pip install .` from this directory. If Boost is outside the compiler's
+include path, set `BOOST_ROOT` to the prefix containing `include/boost` before building.
+For development in the source tree use `python setup.py build_ext --inplace`.
+
+With `VERITAS_RING_BACKEND=cpp` the process requires the compiled module.
+Use `VERITAS_RING_BACKEND=python` for the reference or leave it unset for automatic
+selection. Set the variable before starting the process. To replay the comparison,
+run `PYTHONPATH=src python scripts/benchmark_manuscript_ring.py` after the in-place build.
+It times a fixed-density model count and a finite two-level recursive producer, checks the
+work ledgers and event digests, and independently replays each recursive transcript.
+The native kernel uses unsigned arithmetic through 64 bits and arbitrary-precision
+Boost integers above that threshold. Its source and binary require separate refinement
+before attributing a formal correctness or complexity theorem to the compiled solver.
+
 # R9.11 — replay portability and bounded generalization (partial)
 
 This revision makes independent-oracle limits explicit and reports resource

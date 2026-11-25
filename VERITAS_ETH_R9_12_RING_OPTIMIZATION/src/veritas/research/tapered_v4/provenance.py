@@ -35,7 +35,8 @@ def _manifest(root: Path, include_source: bool):
                 if member.is_symlink():
                     raise SourceBindingError(f"symlink excluded by policy: {member}")
     if include_source:
-        candidates.extend((root / "src" / "veritas").rglob("*.py"))
+        for extension in ("*.py", "*.cpp"):
+            candidates.extend((root / "src" / "veritas").rglob(extension))
         candidates.append(root / "docs" / "OPENAI_PAPER_CONFORMANCE.md")
         for optional in (root / "pyproject.toml", root / "VERSION"):
             if optional.is_file():
@@ -77,7 +78,7 @@ def _actual_entries(root, include_source):
     for path in package.rglob("*"):
         if path.is_symlink():
             raise SourceBindingError("symlink in installed package")
-        if path.is_file() and path.suffix == ".py":
+        if path.is_file() and path.suffix in (".py", ".cpp"):
             paths["src/veritas/" + path.relative_to(package).as_posix()] = path
     for path in (package / "paper").rglob("*"):
         if path.is_file():
