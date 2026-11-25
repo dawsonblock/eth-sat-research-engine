@@ -20,8 +20,9 @@ def test_recorded_source_pin_matches_packaged_bytes():
     paths = {}
     for path in package.rglob("*"):
         assert not path.is_symlink()
-        if path.is_file() and path.suffix == ".py":
+        if path.is_file() and path.suffix in (".py", ".cpp"):
             paths["src/veritas/" + path.relative_to(package).as_posix()] = path
+    assert "src/veritas/research/manuscript/_ring_cpp.cpp" in paths
     for path in (package / "paper").rglob("*"):
         assert not path.is_symlink()
         if path.is_file():
