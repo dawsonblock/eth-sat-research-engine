@@ -6,7 +6,7 @@ namespace ModeCount.Creation
 open Finset Polynomial Hermite Packet PacketAddress
 open scoped Classical Polynomial
 
-private theorem active_coordinate (a u h : ℕ) (t : ℚ) (ht : t ∈ grid (a+1) (2^a))
+theorem active_coordinate (a u h : ℕ) (t : ℚ) (ht : t ∈ grid (a+1) (2^a))
     (positive : 0<taper u h t) (hu : u≤a) :
     let d := signedNode (2^a) (nodeIndex a t)
     val2 d<a ∧ ∃ j : ℤ, d=2^(val2 d)*(2*j+1) := by

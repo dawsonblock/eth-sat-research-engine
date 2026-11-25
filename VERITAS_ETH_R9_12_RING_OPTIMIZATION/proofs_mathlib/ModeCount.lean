@@ -48,3 +48,7 @@ import ModeCount.ChildWireNumbering
 import ModeCount.PythonPacketSlot
 import ModeCount.OrderedPoint
 import ModeCount.SourceMoment
+import ModeCount.ReturnedPacking
+import ModeCount.WordScoreRefinement
+import ModeCount.ConcreteRecursion
+import ModeCount.PackingResources

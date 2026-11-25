@@ -37,7 +37,7 @@ theorem ordered_point {a : ℕ} (hi : d.i<a) (within : ∀ e,d.slot e<2^a) (j : 
   rw [accumulate_eq]
   exact (d.stream_contraction vertex entry hi within j p w hw bound nilpotent z invOdd).symm
 
-private theorem crossing_orientation (r c : E) (same : d.packet r=d.packet c)
+theorem crossing_orientation (r c : E) (same : d.packet r=d.packet c)
     (cross : d.row r ≠ d.col c) :
     d.slot r/2^d.i%2=d.slot c/2^d.i%2 := by
   have br : d.orientation (d.slot r)=d.orientation (d.slot c) := by

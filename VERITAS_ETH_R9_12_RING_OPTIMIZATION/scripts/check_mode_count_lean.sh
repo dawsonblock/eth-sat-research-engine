@@ -8,6 +8,7 @@ if grep -nE '\b(sorry|admit)\b|^axiom ' ModeCount/*.lean; then
 fi
 python3 ../scripts/extract_schedule_kernels.py
 python3 ../scripts/extract_mode_iterator.py
+python3 ../scripts/extract_word_packing.py
 lake exe cache get >/dev/null
 lake build
 out=$(lake env lean Axioms.lean 2>&1)
@@ -19,7 +20,7 @@ from pathlib import Path
 
 raw = sys.stdin.read()
 expected = re.findall(r"^#print axioms (\S+)$", Path("Axioms.lean").read_text(), re.M)
-if len(expected) != 176 or len(set(expected)) != len(expected):
+if len(expected) != 194 or len(set(expected)) != len(expected):
     sys.exit("unexpected Axioms.lean inventory")
 pattern = r"^\x27([^\x27\n]+)\x27 (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)$"
 found = re.findall(pattern, raw, re.M)

@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from itertools import product
 from types import MappingProxyType
-from veritas.research.eth_packing_v26.expectation import expected_sq_load_scaled
+from .word_packing import best_word, score as word_score
 from veritas.research.eth_packing_v26.packet_bijection import encode_class_offset
 
 
@@ -30,6 +30,14 @@ class Layout:
     def labels(self,side):return self.rows if side=='row' else self.columns
 
 
+def packet_keys(radix, width, height):
+    pairs = tuple((lo, hi) for lo in range(radix) for hi in range(lo, radix))
+    for pattern in product(pairs, repeat=width):
+        equal = sum(lo == hi for lo, hi in pattern)
+        for index in range(height >> equal):
+            yield pattern, index
+
+
 def construct(network,a,delta,budget,*,r=64,require_bounds=True):
     """Enumerate whole candidate labels as in lem:tensor-packets.
 
@@ -45,24 +53,23 @@ def construct(network,a,delta,budget,*,r=64,require_bounds=True):
     if network.maximum_degree>delta:raise ValueError('degree bound does not cover network')
     if require_bounds and not (M>=2*D*D*delta and M>=L*D and 2*L<=delta):
         raise ValueError('manuscript packing hypotheses do not hold')
-    edges=network.edges();assigned={};labels={side:{} for side in ('row','column')}
-    score=expected_sq_load_scaled(edges,assigned,r,a,budget)
+    edges = network.edges()
+    word_count = r**a
+    labels = {side: {} for side in ('row', 'column')}
+    score = word_score(edges, labels['row'], labels['column'], word_count, budget)
     initial=score
     for vertex in sorted(network.vertices,key=lambda v:(v.side,v.identity)):
-        tag='R' if vertex.side=='row' else 'C'
         if not vertex.ports:
             word=(0,)*a
         else:
-            best=None
-            for candidate in product(range(r),repeat=a):
+            def evaluate(candidate):
                 budget.tick()
-                for j,value in enumerate(candidate):assigned[tag,vertex.identity,j]=value
-                trial=expected_sq_load_scaled(edges,assigned,r,a,budget)
-                if best is None or (trial,candidate)<best:best=trial,candidate
-            next_score,word=best
+                labels[vertex.side][vertex.identity] = candidate
+                return word_score(edges, labels['row'], labels['column'], word_count, budget)
+
+            word, next_score = best_word(product(range(r), repeat=a), evaluate)
             if next_score>score:raise ArithmeticError('conditional expectation increased')
             score=next_score
-        for j,value in enumerate(word):assigned[tag,vertex.identity,j]=value
         labels[vertex.side][vertex.identity]=word
     buckets={}
     for e,(row,col) in enumerate(edges):
@@ -77,12 +84,10 @@ def construct(network,a,delta,budget,*,r=64,require_bounds=True):
         for offset,e in enumerate(es):
             address=encode_class_offset(row,col,offset,radix=r,width=a,padded_height=H)
             occupied.setdefault((address.pattern,address.packet),[]).append((address.slot,e))
-    pairs=tuple((lo,hi) for lo in range(r) for hi in range(lo,r));packets=[]
-    for pattern in product(pairs,repeat=a):
-        equal=sum(lo==hi for lo,hi in pattern)
-        for index in range(H >> equal):
-            budget.tick()
-            packets.append(Packet(pattern,index,tuple(sorted(occupied.get((pattern,index),())))))
+    packets = []
+    for pattern, index in packet_keys(r, a, H):
+        budget.tick()
+        packets.append(Packet(pattern, index, tuple(sorted(occupied.get((pattern, index), ())))))
     if len(packets)!=packet_count:raise ArithmeticError('padded packet bijection count failed')
     loads=Counter((v.side,j,labels[v.side][v.identity][j]) for v in network.vertices for _ in v.ports for j in range(a))
     if require_bounds and (D*H>3*M or r*max(loads.values(),default=0)>3*M):
