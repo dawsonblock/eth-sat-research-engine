@@ -2,8 +2,10 @@
 from dataclasses import dataclass
 from itertools import product
 from .cauchy import Kernel
+from .child_wires import child_wire_ids
 from .model import Network,Vertex
 from .ring import Ring
+from .source_moment import source_moment
 
 
 @dataclass(frozen=True)
@@ -36,11 +38,8 @@ class PacketTensor:
         if sum(power for _,power in targeted)>len(self.rows):return target_ring.zero
         source_factor=r.one_scalar
         for mode,power in sourced:
-            linear=0
-            for (slot,_),bit in zip(self.columns,xs):
-                if slot%self.domain.B==mode.tile:
-                    j=(slot-mode.tile)//self.domain.B
-                    linear=(linear+pow(j,mode.exponent,1 << r.p)*bit)&r.mask
+            linear = source_moment(self.columns, xs, mode.tile, self.domain.B,
+                                   mode.exponent, r.p)
             source_factor=r.scalar_mul(source_factor,r.scalar_pow(r.scalar(linear),power))
         if source_factor==r.zero_scalar:return target_ring.zero
         r.budget.items(r.e*len(self.rows)*(len(targeted)+1),'packet affine factors')
@@ -78,9 +77,8 @@ def child(network,layout,domain,beta,group,*,require_bounds=True,delta=None):
     coordinate=domain.point.coordinate
     groups={(v.side,v.identity):layout.labels(v.side)[v.identity][coordinate] for v in network.vertices}
     owners={(v.side,e):v.identity for v in network.vertices for e in v.ports}
-    variables=tuple((side,e) for side in ('row','column') for e in range(network.wires)
-                    if groups[side,owners[side,e]]==group)
-    edge_ids={key:i for i,key in enumerate(variables)};vertices=[]
+    edge_ids = child_wire_ids(network.wires, groups, owners, group)
+    vertices=[]
     for vertex in network.vertices:
         if groups[vertex.side,vertex.identity]==group:
             vertices.append(Vertex('row',len(vertices),tuple(edge_ids[vertex.side,e] for e in vertex.ports),vertex.tensor))
@@ -92,7 +90,7 @@ def child(network,layout,domain,beta,group,*,require_bounds=True,delta=None):
         # empty source or no target rows contributes zero, not the empty unit.
         recipe=PacketTensor(domain,beta,pid,group,rows,cols)
         vertices.append(Vertex('column',pid,ports,recipe))
-    result=Network(len(variables),tuple(vertices))
+    result=Network(len(edge_ids),tuple(vertices))
     if require_bounds:
         if layout.r!=64 or 64*result.wires>6*network.wires or 8*result.wires>network.wires:
             raise ArithmeticError('paper child wire bound failed')

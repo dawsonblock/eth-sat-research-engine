@@ -159,3 +159,24 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.Packet.scheduled_packet_width
 #print axioms ModeCount.Packet.entry_choice_bound
 #print axioms ModeCount.Creation.geometric_child_calls
+
+#print axioms ModeCount.PythonOdometer.stream
+#print axioms ModeCount.PythonOdometer.clear_exact
+#print axioms ModeCount.PythonOdometer.scan_copy_bound
+#print axioms ModeCount.PythonOdometer.padded_tuple_count
+#print axioms ModeCount.PythonOdometer.scheduled_vectors
+#print axioms ModeCount.PythonOdometer.vector_payload
+#print axioms ModeCount.Packet.empty_source_product
+#print axioms ModeCount.DirectedLayout.Layout.directed_children
+#print axioms ModeCount.DirectedLayout.Layout.exponent
+#print axioms ModeCount.DirectedLayout.Layout.packet_index
+#print axioms ModeCount.DirectedLayout.Layout.weights_match
+#print axioms ModeCount.DirectedLayout.Layout.vector_at_position
+#print axioms ModeCount.DirectedLayout.Layout.stream_contraction
+#print axioms ModeCount.ChildWireNumbering.edge_id
+#print axioms ModeCount.ChildWireNumbering.contraction
+#print axioms ModeCount.PythonPacketSlot.slot_bound
+#print axioms ModeCount.PythonPacketSlot.labels
+#print axioms ModeCount.DirectedLayout.Layout.ordered_point
+#print axioms ModeCount.DirectedLayout.Layout.ordered_refines_network_sample
+#print axioms ModeCount.SourceMoment.source_value

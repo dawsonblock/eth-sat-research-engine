@@ -42,3 +42,9 @@ import ModeCount.PythonSchedule
 import ModeCount.ScaledAccumulator
 import ModeCount.PacketEntryBound
 import ModeCount.GeometricArity
+import ModeCount.DirectedSample
+import ModeCount.IteratorResources
+import ModeCount.ChildWireNumbering
+import ModeCount.PythonPacketSlot
+import ModeCount.OrderedPoint
+import ModeCount.SourceMoment
