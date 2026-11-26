@@ -15,7 +15,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .cnf import Formula, count, count_fixed_density, parse_dimacs
+from .cnf import Formula, count, count_fixed_density, count_manuscript, parse_dimacs
 from .resources import Limits,ResourceLimit
 
 
@@ -24,6 +24,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     for command,help_text in (
             ('count','Count with the original ordered-list reference route'),
+            ('count-manuscript','Select the clause network or parity queries using the manuscript density threshold'),
             ('count-optimized','Count with exact distinct-parity-row and unused-variable reductions'),
             ('count-fixed-density','Use the equality-tree fixed-density branch; no complexity qualification'),
             ('count-scaled','Explicit finite experimental CNF recursion; not the source schedule')):
@@ -36,6 +37,8 @@ def main(argv=None):
                          help='declared variable count for --clauses-json')
         run.add_argument('--max-work', type=int, default=10_000_000)
         run.add_argument('--max-seconds', type=int, default=300)
+        if command=='count-fixed-density':
+            run.add_argument('--max-density', type=int, help='require at most D clauses per declared variable before normalization', metavar='D')
         if command=='count-scaled':
             for name in ('a','u','radix','active-depth','column-shift'):
                 run.add_argument('--'+name,type=int,required=True)
@@ -57,8 +60,10 @@ def main(argv=None):
         if args.command=='count-optimized':
             from .optimizations import count_optimized
             result=count_optimized(formula,limits=limits)
+        elif args.command=='count-manuscript':
+            result=count_manuscript(formula, limits=limits)
         elif args.command=='count-fixed-density':
-            result=count_fixed_density(formula,limits=limits)
+            result=count_fixed_density(formula, limits=limits, max_density=args.max_density)
         elif args.command=='count-scaled':
             from .experimental import ScaledExperiment,count_scaled_cnf
             experiment=ScaledExperiment(a=args.a,u=args.u,radix=args.radix,

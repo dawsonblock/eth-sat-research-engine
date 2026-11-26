@@ -21,7 +21,7 @@ def require(test, message):
 
 
 def main():
-    require(version("veritas-eth") == veritas.__version__ == "3.8.2.post98", "version")
+    require(version("veritas-eth") == veritas.__version__ == "3.8.2.post912", "version")
     start = perf_counter()
     small = TensorNetwork(1, (Factor((0,), (-2, 3), "a"), Factor((0,), (4, 5), "b")))
     result = contract_boundary(small, precision=5)

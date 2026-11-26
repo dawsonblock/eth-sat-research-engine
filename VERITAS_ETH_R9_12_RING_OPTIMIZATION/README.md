@@ -1,5 +1,7 @@
 ## C++ coefficient arithmetic
 
+The combined manuscript DIMACS command, source-verification results and outstanding proof obligations are described in the [source contraction status](docs/SOURCE_CONTRACTION_STATUS.md).
+
 The manuscript executor uses its C++ extension for scalar multiplication when installed.
 Build with a C++17 compiler, Python development headers and Boost.Multiprecision headers.
 Run `python -m pip install .` from this directory. If Boost is outside the compiler's

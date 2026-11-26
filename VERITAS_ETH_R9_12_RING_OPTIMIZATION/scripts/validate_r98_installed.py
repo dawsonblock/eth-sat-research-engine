@@ -18,7 +18,7 @@ from veritas.research.tapered_v4.provenance import source_binding
 def main():
     if (
         version("veritas-eth") != veritas.__version__
-        or veritas.__version__ != "3.8.2.post98"
+        or veritas.__version__ != "3.8.2.post912"
     ):
         raise ValueError("installed version mismatch")
     net = TensorNetwork(

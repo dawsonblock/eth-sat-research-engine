@@ -9,6 +9,7 @@ from .resources import Budget,Limits,ResourceLimit
 from .model import ClauseTensor,EqualityTensor,Vertex,Network
 from .executor import contract
 from .sparse_query import common_zeros
+from .cnf_components import check_components
 
 
 @dataclass(frozen=True)
@@ -121,28 +122,43 @@ def direct_count(formula,budget):
     return total
 
 
-def count_fixed_density(formula,*,limits=Limits(),budget=None,event_sink=None):
+def recover_count(word, unused, precision):
+    return (word << unused) % (1 << precision)
+
+
+def count_fixed_density(formula,*,limits=Limits(),budget=None,event_sink=None,
+                        max_density=None):
+    """Optionally check m <= max_density * n on the original declared input."""
     budget=Budget(limits) if budget is None else budget
     try:
+        clauses = len(formula.clauses)
+        if max_density is not None:
+            natural(max_density, 'fixed-density constant')
+            if clauses > max_density * formula.n:
+                raise ValueError('input clause count exceeds declared fixed-density bound')
+        density = dict(fixed_density_bound_assumed=max_density is None,
+                       fixed_density_bound_checked=max_density is not None,
+                       density_constant=max_density, declared_clause_count=clauses)
         formula=formula.normalize(budget);budget.bits(formula.n+1,'count modulus')
         if not formula.clauses or () in formula.clauses:
             count=0 if formula.clauses else 1 << formula.n
-            return dict(status='PASS_EXACT_COUNT',count=count,route='TRIVIAL_CNF',ledger=budget.report(),source_qualified=False)
+            return dict(status='PASS_EXACT_COUNT',count=count,route='TRIVIAL_CNF',ledger=budget.report(),source_qualified=False,complexity_proven=False,**density)
         encoded=encode(formula,budget)
         if type(encoded.precision) is not int or encoded.precision<formula.n+1:
             raise ArithmeticError('count residue modulo 2^P requires P >= n+1 for unique recovery')
+        used = check_components(formula, encoded, budget)
         if encoded.network.maximum_degree>Schedule(encoded.s).delta:
             count=direct_count(formula,budget);route='BOUNDED_DEGREE_EXCEPTION'
         else:
             receipt=contract(encoded.network,s=encoded.s,precision=encoded.precision,
                 size_constant=encoded.size_constant,budget=budget,event_sink=event_sink)
             if receipt['status']=='INCONCLUSIVE_RESOURCE_LIMIT':return receipt
-            count=(receipt['result'][0][0] << encoded.unused)%(1 << encoded.precision)
+            count=recover_count(receipt['result'][0][0], encoded.unused, encoded.precision)
             route=receipt['route']
         if count>1 << formula.n:raise ArithmeticError('exact count outside assignment range')
         return dict(status='PASS_EXACT_COUNT',count=count,route=route,encoding='CLAUSE_EQUALITY_TREE_SUBDIVISION',
                     ledger=budget.report(),source_qualified=False,complexity_proven=False,
-                    fixed_density_bound_assumed=True)
+                    checked_equality_components=used, **density)
     except ResourceLimit as exc:
         return dict(status='INCONCLUSIVE_RESOURCE_LIMIT',reason=str(exc),ledger=budget.report(),source_qualified=False)
 
@@ -160,6 +176,29 @@ def clause_violation_polynomial(clause):
 def count(formula, *, limits=Limits(), budget=None, event_sink=None):
     """Original ordered-list reference dispatcher, unchanged by optimizations."""
     return _count(formula,limits=limits,budget=budget,event_sink=event_sink)
+
+
+def _manuscript_branch(n, m):
+    if n < 20:
+        return 'BOUNDED_SIZE', None
+    lam = (n - 1).bit_length()
+    nu = (lam - 1).bit_length()
+    if m <= n * nu:
+        return 'CLAUSE_NETWORK', nu
+    return 'PARITY_QUERIES', nu
+
+
+def count_manuscript(formula, *, limits=Limits(), budget=None, event_sink=None):
+    """Use the quantitative reduction's single algorithm, selecting on raw m."""
+    m = len(formula.clauses)
+    branch, nu = _manuscript_branch(formula.n, m)
+    if branch == 'CLAUSE_NETWORK':
+        result = count_fixed_density(formula, limits=limits, budget=budget,
+                                     event_sink=event_sink, max_density=nu)
+    else:
+        result = count(formula, limits=limits, budget=budget, event_sink=event_sink)
+    return dict(result, manuscript_branch=branch, declared_clause_count=m,
+                manuscript_clause_limit=None if nu is None else formula.n * nu)
 
 
 def _count(formula, *, limits=Limits(), budget=None, event_sink=None, sparse_counter=None):
