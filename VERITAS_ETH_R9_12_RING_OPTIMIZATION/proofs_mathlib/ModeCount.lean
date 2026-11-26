@@ -100,3 +100,4 @@ import ModeCount.TannerDIMACS
 import ModeCount.TannerLayout
 import ModeCount.SparseInsertions
 import ModeCount.SparseReachableAdmission
+import ModeCount.SparseTreeSize

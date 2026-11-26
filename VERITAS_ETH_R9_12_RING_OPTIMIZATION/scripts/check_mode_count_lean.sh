@@ -36,7 +36,7 @@ from pathlib import Path
 
 raw = sys.stdin.read()
 expected = re.findall(r"^#print axioms (\S+)$", Path("Axioms.lean").read_text(), re.M)
-if len(expected) != 522 or len(set(expected)) != len(expected):
+if len(expected) != 533 or len(set(expected)) != len(expected):
     sys.exit("unexpected Axioms.lean inventory")
 pattern = r"^\x27([^\x27\n]+)\x27 (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)$"
 found = re.findall(pattern, raw, re.M)

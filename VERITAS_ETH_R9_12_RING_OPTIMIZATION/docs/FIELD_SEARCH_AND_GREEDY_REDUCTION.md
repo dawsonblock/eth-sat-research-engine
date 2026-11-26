@@ -29,7 +29,7 @@ and refinement to the mutable executable are separate obligations.
 
 For the manuscript's greedy-hash lemma, `GreedyHashes.accepted_exact` counts ordered clause choices and all coefficient-bit choices. Repeated indices retain their multiplicity. `GreedyHashes.greedy_exact` proves exactness after three rows per variable for any complete candidate order and exact common-zero score, given the initial survivor-distance bound. The choice of a minimum uses the score alone. The proof counts false survivors only to analyze the selected row.
 
-`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. The constructed matrix satisfies these hypotheses by the local-code search, Walsh mixing and coordinate-shortening proofs described below. The sharp variable-dependent bound on the number of sparsification nodes remains open.
+`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. The constructed matrix satisfies these hypotheses by the local-code search, Walsh mixing and coordinate-shortening proofs described below. The variable-dependent node bound is derived below.
 
 ## Qualification
 
@@ -126,8 +126,7 @@ precision, counter logic, block decoding, local entry expressions and
 accumulator. Run `python3 scripts/extract_grouped_formulas.py` to check them.
 
 The remaining obligations include a refinement of the entire live Python/C++
-execution, the
-sharp sparsification tree size, and global bit-time and peak working-space bounds.
+execution and global bit-time and peak working-space bounds.
 The scan charge measures this one loop. It excludes incidence construction,
 entry evaluation, recursive work, and proof storage.
 
@@ -163,9 +162,8 @@ bounds `R` even with duplicates, tautologies or empty clauses.
 The earlier `SparseTraversal.scheduled_count` uses `FixedDensityProgram.count`
 at the leaves. The parity-query implementation has its own theorem below.
 The bounds above account for pending formula contents and selector
-cardinality. The manuscript's sharper node count in the number of declared
-variables, mutable-executor refinement, and full bit-time and working-space
-bounds remain open.
+cardinality. The node bound in the declared variable count appears below. Mutable-executor
+refinement and full bit-time and working-space bounds remain open.
 
 Run `python3 scripts/extract_sparse_split.py` to check the reviewed Python
 selector, parameter search, child equations, and stack traversal. Run
@@ -200,8 +198,7 @@ The mathematical search ranges are finite and can be enormous. Python
 checks resource limits before and during these searches and may return
 `INCONCLUSIVE_RESOURCE_LIMIT`. The source gate checks the syntax of the
 reviewed construction and the regression suite exercises shortening and
-rejects changes to its bit operations. Full runtime refinement, a sharp
-sparsification tree-size bound and whole-program complexity remain open.
+rejects changes to its bit operations. Full runtime refinement and whole-program complexity remain open.
 
 `TannerDIMACS.exact_count` joins the fixed-density and arbitrary-density
 branches at the parsed file. The selector uses the original clause count.
@@ -219,9 +216,7 @@ The second inserts all distinct petals and the negated core units that were
 absent in the parent. Every removed clause contains a strictly smaller, newly
 inserted clause that survives in that child. The petals have width
 `c - H.card` and number at least `M^(c - H.card)`. These statements apply
-at every reachable split by `SparseInsertions.reachable_reduced`. Charging
-a deletion once at a single split still leaves the cumulative number of
-charges along an entire path to be bounded.
+at every reachable split by `SparseInsertions.reachable_reduced`. The path accounting below uses the strict-subset witness for each deletion.
 
 For each fixed clause width `k ≥ 2`,
 `SparseReachableAdmission.reachable_preflight` gives one cutoff in the
@@ -248,3 +243,44 @@ The formal admission result concerns this particular fallback to exhaustive
 counting. Source extraction checks the reviewed binomial updates, maximum
 recurrence and heavy threshold. A complete executable refinement and global
 bit-time and space bounds remain open.
+
+## Size of the sparsification tree
+
+For legal normalized clauses on `n` declared variables with width at most
+`k ≥ 2`, let `d = SparseTraversal.denominator n`. Every prefix of the
+scheduled depth-first traversal, including a complete execution, satisfies
+
+    (processed_nodes + 1)^d ≤ 2^(n + d).
+
+This is the integer form of `processed_nodes ≤ 2 · 2^(n/d) − 1`.
+The selector and stopping test are those of the implementation. The bound
+counts node occurrences even if two formulas happen to be equal.
+
+1. `SparseMarks.preserve` uses both selector priorities. If a step inserts
+   width-`j` clauses, the parent had fewer than `M^(j−i)` width-`j`
+   clauses containing a fixed nonempty size-`i` literal set for `i<j`.
+   A right branch introducing petals obeys the same bound on new clauses
+   containing that set. A larger shared core would have taken priority.
+2. `SparseHistory.total_insertions` counts historical insertions even if a
+   later normalization deletes them. A deleted mark contains a fresh
+   strict subset. Covering all those deletions by the new subsets gives
+   at most `4 (3M)^(j−1) n` insertions of width `j ≥ 1` on each path.
+3. `SparsePathBudget.path_limits` then bounds the depth by `C n` and
+   the number of right turns by `floor(Γ n / M)`. Here `C` and `Γ`
+   are the sums in `SparseParameter.cost` and `SparseParameter.gamma`.
+4. For a node at depth `u` with `b` right turns, put `Q = C M`,
+   `D = C n`, and `R = floor(Γ n / M)`. Assign the node the quantity
+   `(1 + 1/Q)^(D−u) Q^(R−b)`. It is at least one and equals the sum for
+   its two children. Raising the root quantity to the power `M` and
+   using `(1 + 1/Q)^Q ≤ e < 4` gives at most `(4Q)^(Γ n)`.
+   For the dyadic parameter selected for `σ = num/den`, the stopping test
+   yields `leaves^den ≤ 2^(num n)`.
+5. `SparseTreeSize.traversal` counts one node per source stack transition.
+   A completed binary traversal visits exactly `2 leaves − 1` nodes.
+   `SparseTreeSize.scheduled_steps` specializes the result to `num = 1`
+   and `den = d`. The theorem `SparseTreeSize.subexponential_steps` proves
+   that for every fixed positive integer `q`, eventually
+   `(processed_nodes + 1)^q ≤ 2^n` uniformly over these inputs.
+
+The proof covers the number of sparsification nodes. Finding a split and
+evaluating its descendants still incur computation and working storage.

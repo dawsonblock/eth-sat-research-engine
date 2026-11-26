@@ -115,7 +115,7 @@ private theorem core_bounded {n c : ℕ} {S : ClauseSet} {H : Clause}
   obtain ⟨hc,_,sub⟩ := mem_filter.mp hC
   exact fun z hz => ok C hc z (sub hz)
 
-private theorem child_bounds {n c : ℕ} {S : ClauseSet} {H : Clause}
+theorem child_bounds {n c : ℕ} {S : ClauseSet} {H : Clause}
     (ok : bounded n S) (v : Violation S c H) :
     bounded n (splitA S c H) ∧ bounded n (splitB S c H) := by
   have core := core_bounded ok v
@@ -345,7 +345,7 @@ theorem terminal_variable {S : ClauseSet} {M k : ℕ} (hm : 2≤M)
   exact Nat.add_le_add (terminal_occurrences hm stop small z) (terminal_occurrences hm stop small (-z))
 
 
-private theorem children_width {k c : ℕ} {S : ClauseSet} {H : Clause}
+theorem children_width {k c : ℕ} {S : ClauseSet} {H : Clause}
     (small : width k S) (v : Violation S c H) :
     width k (splitA S c H) ∧ width k (splitB S c H) := by
   have hn : 0<(selected S c H).card := by have := v.multiple; omega

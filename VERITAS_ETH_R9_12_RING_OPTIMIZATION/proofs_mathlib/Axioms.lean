@@ -528,3 +528,14 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.SparseDegreeAdmission.maximum_le
 #print axioms ModeCount.SparseDegreeAdmission.uniform_preflight
 #print axioms ModeCount.SparseReachableAdmission.reachable_preflight
+#print axioms ModeCount.SparseMarks.preserve
+#print axioms ModeCount.SparseHistory.charge
+#print axioms ModeCount.SparseHistory.ledger
+#print axioms ModeCount.SparseHistory.total_insertions
+#print axioms ModeCount.SparsePathBudget.path_limits
+#print axioms ModeCount.SparseTreeGrowth.fork_capacity
+#print axioms ModeCount.SparseTreeGrowth.amplify
+#print axioms ModeCount.SparseTreeSize.traversal
+#print axioms ModeCount.SparseTreeSize.selected_tree
+#print axioms ModeCount.SparseTreeSize.scheduled_steps
+#print axioms ModeCount.SparseTreeSize.subexponential_steps
