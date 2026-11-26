@@ -20,6 +20,8 @@ The Lean proof `ModeCount.NativeJet.working_product` interprets both branches an
 truncated jet multiplication in the working ring. The native index extractor checks the
 three array expressions and pins the surrounding C++ source. The compiler, Boost and
 CPython semantics remain part of the trust boundary.
+The recursive proof now preserves inherited entries, freezes new packet coordinates at
+creation precision and uses a masked Hermite accumulator to return the parent word.
 See [the refinement note](docs/NATIVE_RECURSION_REFINEMENT.md) for the statements and reproduction commands.
 
 # R9.11 — replay portability and bounded generalization (partial)

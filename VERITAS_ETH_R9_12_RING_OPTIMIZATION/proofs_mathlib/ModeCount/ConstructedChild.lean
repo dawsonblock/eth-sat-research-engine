@@ -1,4 +1,5 @@
 import ModeCount.DensePoint
+import ModeCount.PacketChoiceCost
 
 namespace ModeCount.Packet
 open Finset
@@ -40,12 +41,12 @@ private def packetSource (t s : G) (k : P) (z : Tags t k)
 
 /-- Construct both endpoints and both tensor families. A packet with no
 incident wires still has a tensor on the unique empty assignment. -/
-def constructChild (p : ℕ) (b : Tuple Rows Tags p) (s : G) :
+noncomputable def constructChild (p : ℕ) (b : Tuple Rows Tags p) (s : G) :
     ChildNetwork {e // label e = s} (V s) P R where
   vertex := vertex s
   packet := fun e => packet e.val
   oldEntry := oldTensor s
-  packetEntry := fun k y => coefficient p (entries s k y) (b s k) *
+  packetEntry := fun k y => rowChoices (b s k) (entries s k y) *
     ∏ t, ∏ z, packetSource label packet owner forms t s k z y ^ (b t k z).val
 
 def cellBits (g : G) (k : P) (y : Bits label g) :=
@@ -63,6 +64,7 @@ theorem constructed_contract (p : ℕ) (b : Tuple Rows Tags p) (s : G) :
   apply prod_congr rfl
   intro k _
   dsimp only [constructChild, cellBits]
+  rw [rowChoices_eq]
   congr 1
   apply prod_congr rfl
   intro t _

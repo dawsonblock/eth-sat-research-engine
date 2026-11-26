@@ -29,6 +29,49 @@ The proof identifies these updates with Newton interpolation over the working
 ring. The theorem `ModeCount.Creation.packed_recursive_contraction` uses these
 branches at every depth.
 
+## Child creation and Hermite readback
+
+The manuscript tags each tensor with its creation precision. In the recursive
+model an inherited vertex keeps its integral entry function and its original
+port occurrences. Only a newly constructed packet is lifted. For each of its
+two polynomial axes, `packetLift` takes the monic remainder and uses the
+unique integer word in the creation residue class for every scalar coordinate.
+`packetLift_section` proves exact reduction back to the packet value.
+`packetLift_higher` proves equality of the actual coordinate words at every
+higher precision for the nontrivial coefficient rings. This distinction matters
+when a later deformation separates contributions that canceled at creation.
+
+The packet coefficient first compares total requested degree with row count.
+`rowChoices_eq` proves that this rejection and enumeration over the positive
+tags compute the full affine coefficient. A zero-row packet with zero requested
+degree still contributes the empty product.
+
+At each active parent the recursive model takes the canonical words of the
+Newton polynomial coefficients and combines the complete tapered jets.
+`taper_fits` proves every required weight fits in the computed polynomial.
+`levelLoss_closed` gives the integer formula used by the runtime.
+`recoveryGuard_valid` bounds every weight's denominator loss by the maximum
+over node valuation levels and `last_weight_loss` proves the final weight
+attains its node's loss.
+
+`readWord_correct` proves the low guard bits vanish and the right shift
+returns the parent's unique word, even when the rational jet sum differs from
+the integral parent by a nonzero multiple of the target modulus. The fold
+reduces after every addition. Its one-coordinate state is always below
+$2^{p+G}$ for precision $p$ and guard $G$. For the weights, `loopWeight_eq` proves that each local signed-binomial
+recurrence, truncated convolution across other nodes and reverse Horner sum
+gives the Hermite functional on any finite rational grid. The recursive model
+generates its weights this way. `array_fold_eq` proves that a fresh buffer,
+row-major updates at index $i+k$, and skipping zero input rows give exactly
+the same convolution at every retained order. The source gate extracts the factor recurrence,
+Horner expression and final weight expression from Python, as well as the
+accumulator update, low-bit test and shift. The recursive evaluator uses this
+readback in every active call. Its list of terms specifies the sum. The
+resource proof bounds the unmasked update intermediate by $2^{2(p+G)}$,
+the guard by $6h2^a+4M(a+1)$, and the number of contributions per output
+coordinate by $2^{a+1}4M$. Input conversion, rational weight construction,
+tensor callbacks and retained memory have separate costs.
+
 ## Resource bounds and source correspondence
 
 For degree $e$ and $c$ lower taps, one scalar product uses at most $e^2$
@@ -59,11 +102,13 @@ the specified behavior of the Python integer conversion, Boost bitwise
 arithmetic and the compiler. A digest identifies a build input. It cannot
 verify generated machine instructions.
 
-The general model still abstracts tensor-entry evaluation, child creation-time
-representatives, and the execution of Python control flow. Qualifying the
-executable requires a common interpretation of those operations all the way
-through Hermite decoding. A whole-executor bit-time and working-space proof
-also needs bounds on runtime and allocator costs at every active frame.
+Source-level qualification still requires a single correspondence proof for the
+executable's tensor callbacks and ordered packet construction, its mutable
+array traversals and the runtime's control flow and error handling. Source
+extraction verifies selected arithmetic expressions. The interpreted Python
+loops, allocation and the semantics of Python integers and Fraction operations
+remain part of the executable correspondence obligation. Whole-executor bit time and peak space also require
+bounds on allocation, callbacks and live state at every active frame.
 
 ## Reproduction
 

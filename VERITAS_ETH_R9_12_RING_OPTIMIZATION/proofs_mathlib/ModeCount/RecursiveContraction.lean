@@ -1,5 +1,5 @@
-import ModeCount.ParentFromChildren
-import ModeCount.ChildLift
+import ModeCount.WordRecovery
+import ModeCount.CanonicalEntry
 import ModeCount.ChildDecrease
 import ModeCount.NewtonArrays
 import ModeCount.LeafLoop
@@ -7,20 +7,6 @@ import ModeCount.LeafLoop
 namespace ModeCount.Creation
 open Finset Polynomial Hermite Packet RawLayout
 open scoped Classical Polynomial
-
-private noncomputable def reduceAnswer (p : ℕ) (x : ℚ) : Residue p :=
-  if h : x ∈ twoIntegral then reduceScalar p ⟨x,h⟩ else 0
-
-private theorem reduceAnswer_correct (p : ℕ) (x : ℚ) (b : twoIntegral)
-    (h : ∃ e ∈ twoIntegral, x-b.val = (2:ℚ)^p*e) :
-    reduceAnswer p x = reduceScalar p b := by
-  obtain ⟨e,he,h⟩ := h
-  let δ : twoIntegral := 2^p * ⟨e,he⟩
-  have hx : x=(δ+b).val := by change x=(2:ℚ)^p*e+b.val; linarith
-  rw [hx,reduceAnswer,dif_pos (δ+b).property]
-  apply (Ideal.Quotient.mk_eq_mk_iff_sub_mem _ _).mpr
-  apply Ideal.mem_span_singleton.mpr
-  exact ⟨⟨e,he⟩, by change δ+b-b=δ; abel⟩
 
 variable {F : twoIntegral[X]} {ell : ℕ}
 
@@ -76,27 +62,31 @@ attribute [instance] Active.packets
 
 variable {T : Input F ell}
 
-private noncomputable def liftEntry (F : twoIntegral[X]) (ell p : ℕ) (x : Working F ell p) :=
-  (reduceUV_surjective (reduceScalar p) Ideal.Quotient.mk_surjective F ell x).choose
+/-- Child descriptions hold the inherited tensors and the newly frozen packets
+over the integral ring. The call precision only controls their evaluation. -/
+def childInput {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
+    (depth p : ℕ) (H : ChildNetwork E V P (RingUV F ell)) : Input F ell :=
+  {E := E, V := V, Q := P, graph := H, p := p, depth := depth}
 
-private theorem liftEntry_section (F : twoIntegral[X]) (ell p : ℕ) :
-    Function.RightInverse (liftEntry F ell p) (reduceUV (reduceScalar p) F ell) :=
-  fun x => (reduceUV_surjective (reduceScalar p) Ideal.Quotient.mk_surjective F ell x).choose_spec
-
-/-- Child inputs use lifts at their creation precision. Numerical correctness
-is independent of the choice of representatives. -/
-noncomputable def childInput {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
-    (depth p : ℕ) (H : ChildNetwork E V P (Working F ell p)) : Input F ell :=
-  {E := E, V := V, Q := P, graph := mapNetwork H (liftEntry F ell p), p := p, depth := depth}
-
-private theorem child_direct {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
-    (depth p : ℕ) (H : ChildNetwork E V P (Working F ell p)) (dec : DecidableEq E) :
-    (childInput depth p H).direct =
-      @ChildNetwork.contract E V P _ _ _ dec _ _ H := by
+private theorem child_direct_map {E V P : Type} [Fintype E] [Fintype V] [Fintype P]
+    (depth p : ℕ) (H : ChildNetwork E V P (RingUV F ell))
+    (K : ChildNetwork E V P (Working F ell p)) (dec : DecidableEq E)
+    (h : mapNetwork H (reduceUV (reduceScalar p) F ell) = K) :
+    (childInput depth p H).direct = @ChildNetwork.contract E V P _ _ _ dec _ _ K := by
+  subst K
   have eq : dec = (fun x y : E => Classical.propDecidable (x=y)) := Subsingleton.elim _ _
   rw [eq]
-  exact @contraction_of_lift (RingUV F ell) (Working F ell p) E V P _
-    (fun x y : E => Classical.propDecidable (x=y)) _ _ _ _ _ _ (liftEntry_section F ell p) H
+  exact (@contract_map E V P _ _ _ (fun x y : E => Classical.propDecidable (x=y))
+    _ _ _ _ H (reduceUV (reduceScalar p) F ell)).symm
+
+private noncomputable def integralChild (monic : F.Monic) (D : Active T) (t ht ha) (g : Fin 64)
+    (recipe : ∀ k, CellBits (rowGroup T.graph (D.layout t ht ha).groups)
+      (columnGroup T.graph (D.layout t ht ha).groups) D.packet g k →
+      Working F ell (nodePrecision T.wires D.a D.u T.p t)) :=
+  let groups := (D.layout t ht ha).groups
+  ChildNetwork.mk (groupedVertex T.graph groups g) (fun e => halfPacket D.packet e.val)
+    (groupedEntry T.graph groups g)
+    (fun k bits => packetLift monic ell _ (recipe k bits))
 
 theorem Active.child_wire_bound (D : Active T) (t ht ha) (g : Fin 64) :
     let N := D.layout t ht ha
@@ -118,7 +108,7 @@ private theorem Active.smaller (D : Active T) (t ht ha) (g : Fin 64) :
   dsimp only at *
   omega
 
-private noncomputable def Active.polynomial (D : Active T)
+private noncomputable def Active.polynomial (monic : F.Monic) (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p) (t : ℚ) (ht : t ∈ grid (D.a+1) (2^D.a))
     (ha : 0<taper D.u (height T.wires D.u) t) :
     (Working F ell (nodePrecision T.wires D.a D.u T.p t))[X] :=
@@ -132,28 +122,35 @@ private noncomputable def Active.polynomial (D : Active T)
     let q := (eval₂RingHom red z).comp (mapRingHom (scalarUV F ell))
     networkSampleWith rg cg D.packet (fun e => (D.slot e).val) N.i
       (groupedVertex T.graph N.groups) (fun g v y => red (groupedEntry T.graph N.groups g v y))
-      (fun g H => rec (childInput (T.depth+1) p H) (D.smaller t ht ha g))
+      (fun g recipe => rec (childInput (T.depth+1) p (integralChild monic D t ht ha g recipe)) (D.smaller t ht ha g))
       ((range (2^(D.a+1))).image (signedNode (2^D.a))) (D.a+1) p N.weight
       (signedNode (2^D.a) n) (q X) (q (C (oddInverse (D.a+1) (2^D.a))))
   NewtonArrays.interpolate sample N.points
 
-private theorem Active.polynomial_correct (D : Active T)
+private theorem Active.polynomial_correct (monic : F.Monic) (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p)
     (ih : ∀ U h, rec U h = U.direct) (t ht ha) :
-    D.polynomial rec t ht ha = (D.layout t ht ha).polynomial := by
+    D.polynomial monic rec t ht ha = (D.layout t ht ha).polynomial := by
   let N := D.layout t ht ha
   let p := nodePrecision T.wires D.a D.u T.p t
   let rg := rowGroup T.graph N.groups
   let cg := columnGroup T.graph N.groups
-  let Child := fun g : Fin 64 => ChildNetwork {e // label rg cg e = g}
-    {v // N.groups v = g} D.P (Working F ell p)
-  have cb : (fun g (H : Child g) => rec (childInput (T.depth+1) p H) (D.smaller t ht ha g)) =
-      (fun _ H => H.contract) := by
-    funext g H
-    trans (childInput (T.depth+1) p H).direct
+  let Recipe := fun g : Fin 64 => ∀ k, CellBits rg cg D.packet g k → Working F ell p
+  let red := reduceUV (reduceScalar p) F ell
+  have cb : (fun g (recipe : Recipe g) =>
+      rec (childInput (T.depth+1) p (integralChild monic D t ht ha g recipe)) (D.smaller t ht ha g)) =
+      (fun g recipe => (ChildNetwork.mk (groupedVertex T.graph N.groups g)
+        (fun e => halfPacket D.packet e.val) (fun v y => red (groupedEntry T.graph N.groups g v y))
+        recipe).contract) := by
+    funext g recipe
+    trans (childInput (T.depth+1) p (integralChild monic D t ht ha g recipe)).direct
     · exact ih _ _
-    · have h := child_direct (T.depth+1) p H
-      exact h _
+    apply child_direct_map
+    have frozen : (fun k bits => red (packetLift monic ell p (recipe k bits))) = recipe := by
+      funext k bits
+      exact packetLift_section monic ell p _
+    exact congrArg (fun f : Recipe g => ChildNetwork.mk (groupedVertex T.graph N.groups g)
+      (fun e => halfPacket D.packet e.val) (fun v y => red (groupedEntry T.graph N.groups g v y)) f) frozen
   unfold Active.polynomial
   dsimp only
   rw [cb, NewtonArrays.interpolate_eq]
@@ -162,27 +159,32 @@ private theorem Active.polynomial_correct (D : Active T)
 /-- The continuation is called only on graphs with strictly fewer wires. -/
 private noncomputable def Active.step (monic : F.Monic) (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p) : Working F ell T.p :=
-  assemble (monic.map (reduceScalar T.p)) ell (fun v b => reduceAnswer T.p
-    (combine monic ell T.wires D.a D.u T.p (D.polynomial rec) v b))
+  assemble (monic.map (reduceScalar T.p)) ell (fun v b =>
+    let terms := recoveryTerms monic ell T.wires D.a D.u T.p (D.polynomial monic rec) v b
+    reduceScalar T.p (readWord terms (recoveryGuard T.wires D.a D.u) T.p : twoIntegral))
 
 private theorem Active.step_correct (monic : F.Monic) (D : Active T)
     (rec : ∀ U : Input F ell, U.wires<T.wires → Working F ell U.p)
     (ih : ∀ U h, rec U h = U.direct) : D.step monic rec = T.direct := by
   classical
   unfold Active.step
-  have changeEval : D.polynomial rec = fun t ht ha => (D.layout t ht ha).polynomial := by
-    funext t ht ha; exact D.polynomial_correct rec ih t ht ha
+  have changeEval : D.polynomial monic rec = fun t ht ha => (D.layout t ht ha).polynomial := by
+    funext t ht ha; exact D.polynomial_correct monic rec ih t ht ha
   rw [changeEval]
   rw [← assemble_coordinate (monic.map (reduceScalar T.p)) T.direct]
   apply congrArg (assemble (monic.map (reduceScalar T.p)) ell)
   funext v b
-  change reduceAnswer T.p (combine monic ell T.wires D.a D.u T.p
-    (fun t ht ha => (D.layout t ht ha).polynomial) v b) = _
+  let polys := fun t ht ha => (D.layout t ht ha).polynomial
+  let terms := recoveryTerms monic ell T.wires D.a D.u T.p polys v b
+  let parent := coordinate (ell := ell) monic T.graph.contract v b
+  change reduceScalar T.p (readWord terms (recoveryGuard T.wires D.a D.u) T.p : twoIntegral) = _
   unfold Input.direct
   rw [reduce_coordinate]
-  apply reduceAnswer_correct
-  exact parent_from_children monic T.graph D.a D.u T.p D.positive D.depthBound D.sizeBound
+  have err := parent_from_children monic T.graph D.a D.u T.p D.positive D.depthBound D.sizeBound
     D.packet D.slot D.injective D.layout v b
+  change ∃ e ∈ twoIntegral, combine monic ell T.wires D.a D.u T.p polys v b - parent.val = (2:ℚ)^T.p*e at err
+  rw [← recoveryTerms_sum monic ell T.wires D.a D.u T.p polys v b] at err
+  rw [(readWord_correct terms _ T.p (recoveryGuard_valid monic ell _ _ _ T.p D.depthBound D.sizeBound polys v b) parent err).2, canonicalWord_spec]
 
 /-- Well-founded exact contraction given structural plans for active calls.
 A policy selects the direct base case or a particular admissible layout. -/

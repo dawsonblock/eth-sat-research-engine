@@ -32,7 +32,7 @@ variable {V : G → Type*} [∀ g, Fintype (V g)]
     (vertex : ∀ g, {e // label rg cg e = g} → V g)
     (entry : ∀ g v, ({e // vertex g e = v} → Bool) → A)
 
-noncomputable def networkSampleWith (evaluate : ∀ g, ChildNetwork {e // label rg cg e = g} (V g) P A → A) (S : Finset ℤ) (K p w : ℕ) (t : ℤ) (z invOdd : A) : A :=
+noncomputable def networkSampleWith (evaluate : ∀ g, (∀ k, CellBits rg cg pkt g k → A) → A) (S : Finset ℤ) (K p w : ℕ) (t : ℤ) (z invOdd : A) : A :=
   let entries := fun g k y r => rowTerm S K i p w t z invOdd (offset rg cg pkt sl i g k r)
     (cellRow rg cg pkt g k r y) (cellLocal rg cg pkt sl i S K t z invOdd g k r y)
   let owners := fun g k (tag : Tile cg pkt sl i g k × Fin (p-w)) => tag.1.val.1
@@ -40,10 +40,11 @@ noncomputable def networkSampleWith (evaluate : ∀ g, ChildNetwork {e // label 
     ∑ c : Crossing cg pkt sl i g k tag.1,
       (colIndex cg pkt sl i g k tag.1 c : A)^tag.2.val * cellCross rg cg pkt sl i g k tag.1 c y
   ∑ b ∈ retained rg cg pkt sl i p w, ∏ g,
-      evaluate g (constructChild (label rg cg) (halfPacket pkt) vertex entry entries owners forms p b g)
+      evaluate g (constructChild (label rg cg) (halfPacket pkt) vertex entry entries owners forms p b g).packetEntry
 
 noncomputable def networkSample (S : Finset ℤ) (K p w : ℕ) (t : ℤ) (z invOdd : A) : A :=
-  networkSampleWith rg cg pkt sl i vertex entry (fun _ H => H.contract) S K p w t z invOdd
+  networkSampleWith rg cg pkt sl i vertex entry (fun g recipe =>
+    (ChildNetwork.mk (vertex g) (fun e => halfPacket pkt e.val) (entry g) recipe).contract) S K p w t z invOdd
 
 set_option maxHeartbeats 1000000 in
 theorem network_sample_exact (S : Finset ℤ) (K p w : ℕ) (t : ℤ) (z invOdd : A)

@@ -209,3 +209,27 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.Creation.padded_calls_bound
 #print axioms ModeCount.NativeProduct.scratch_bits
 #print axioms ModeCount.NativeProduct.index_bounds
+
+#print axioms ModeCount.Creation.canonicalWord_spec
+#print axioms ModeCount.Creation.canonicalWord_read
+#print axioms ModeCount.Creation.packetLift_section
+#print axioms ModeCount.Creation.packetLift_coordinate
+#print axioms ModeCount.Creation.packetLift_higher
+#print axioms ModeCount.Packet.rowChoices_eq
+#print axioms ModeCount.Hermite.levelLoss_closed
+#print axioms ModeCount.Hermite.level_weight_spec
+#print axioms ModeCount.Creation.taper_fits
+#print axioms ModeCount.Creation.recoveryTerms_sum
+#print axioms ModeCount.Creation.recoveryGuard_valid
+#print axioms ModeCount.Creation.wordTotal_eq
+#print axioms ModeCount.Creation.wordTotal_bound
+#print axioms ModeCount.Creation.readWord_correct
+#print axioms ModeCount.Creation.last_weight_loss
+#print axioms ModeCount.Hermite.factorEntry_coeff
+#print axioms ModeCount.Hermite.loopWeight_eq
+#print axioms ModeCount.Creation.computedWeight_eq
+#print axioms ModeCount.Creation.recoveryGuard_bound
+#print axioms ModeCount.Creation.recoveryTerms_count
+#print axioms ModeCount.Creation.wordUpdate_intermediate
+#print axioms ModeCount.Hermite.arrayStep_eq
+#print axioms ModeCount.Hermite.array_fold_eq

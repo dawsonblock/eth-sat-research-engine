@@ -11,18 +11,6 @@ def precisionIdeal (p : ℕ) : Ideal twoIntegral := Ideal.span {(2 : twoIntegral
 abbrev Residue (p : ℕ) := twoIntegral ⧸ precisionIdeal p
 def reduceScalar (p : ℕ) := Ideal.Quotient.mk (precisionIdeal p)
 
-noncomputable def liftScalar (p : ℕ) (b : Residue p) : twoIntegral :=
-  (Ideal.Quotient.mk_surjective b).choose
-
-theorem residue_error (p : ℕ) (b : twoIntegral) :
-    ∃ e ∈ twoIntegral, ((liftScalar p (reduceScalar p b) : twoIntegral) : ℚ)-b = (2:ℚ)^p*e := by
-  have h : reduceScalar p (liftScalar p (reduceScalar p b)) = reduceScalar p b :=
-    (Ideal.Quotient.mk_surjective (reduceScalar p b)).choose_spec
-  obtain ⟨e,he⟩ := Ideal.mem_span_singleton.mp
-    ((Ideal.Quotient.mk_eq_mk_iff_sub_mem _ _).mp h : _ ∈ precisionIdeal p)
-  refine ⟨(e:ℚ),e.property,?_⟩
-  exact congrArg (fun x : twoIntegral => (x:ℚ)) he
-
 /-- Python's integer representative represents the same precision-ideal
 class as an odd-denominator rational whenever their cross products agree in
 ZMod. All divisions in the error witness are divisions by an odd integer. -/
@@ -51,6 +39,72 @@ theorem zmod_represents (p : ℕ) (x num den : ℤ) (hd : Odd den) (b : twoInteg
   have h : (x:ℚ)*den-num = (2:ℚ)^p*k := by exact_mod_cast hk
   field_simp
   linear_combination h
+
+/-- A two-integral rational has an odd reduced denominator. -/
+theorem odd_denominator (b : twoIntegral) : Odd b.val.den := by
+  have hb : 0 ≤ (padicValInt 2 b.val.num : ℤ) - padicValNat 2 b.val.den := b.property
+  have hd : padicValNat 2 b.val.den = 0 := by
+    rcases Rat.num_or_den_zero_padicVal b.val Nat.prime_two with h | h <;> omega
+  have := padicValNat.eq_zero_iff.mp hd
+  exact Nat.odd_iff.mpr (by have := b.val.den_pos; omega)
+
+private theorem integer_word_exists (p : ℕ) (x : Residue p) :
+    ∃ w : ZMod (2^p), reduceScalar p (w.val : twoIntegral) = x := by
+  obtain ⟨b,rfl⟩ := Ideal.Quotient.mk_surjective x
+  have odd := odd_denominator b
+  let den : ZMod (2^p) := b.val.den
+  have unit : IsUnit den := (ZMod.isUnit_iff_coprime _ _).mpr
+    ((Nat.coprime_two_right.mpr odd).pow_right p)
+  let w : ZMod (2^p) := b.val.num * den⁻¹
+  refine ⟨w, ?_⟩
+  apply zmod_represents p (w.val : ℤ) b.val.num (b.val.den : ℤ) (by exact_mod_cast odd) b
+  · simpa using b.val.num_div_den.symm
+  · push_cast
+    rw [ZMod.natCast_zmod_val]
+    exact (mul_assoc _ _ _).trans (by rw [ZMod.inv_mul_of_unit _ unit, mul_one])
+
+/-- The word is unique, including precision zero. Two congruent integers
+differ by a multiple of 2^p after clearing an odd denominator. -/
+theorem word_injective (p : ℕ) :
+    Function.Injective (fun w : ZMod (2^p) => reduceScalar p (w.val : twoIntegral)) := by
+  intro x y h
+  obtain ⟨b,hb⟩ := Ideal.mem_span_singleton.mp
+    ((Ideal.Quotient.mk_eq_mk_iff_sub_mem _ _).mp h : _ ∈ precisionIdeal p)
+  have diff := congrArg (fun z : twoIntegral => z.val) hb
+  change (x.val:ℚ)-y.val = (2:ℚ)^p*b.val at diff
+  have cross : ((x.val:ℤ)-y.val)*b.val.den = (2:ℤ)^p*b.val.num := by
+    exact_mod_cast (show ((x.val:ℚ)-y.val)*b.val.den = (2:ℚ)^p*b.val.num by
+      rw [diff,mul_assoc, Rat.mul_den_eq_num])
+  have unit : IsUnit (b.val.den : ZMod (2^p)) := (ZMod.isUnit_iff_coprime _ _).mpr
+    ((Nat.coprime_two_right.mpr (odd_denominator b)).pow_right p)
+  have hzero := congrArg (Int.castRingHom (ZMod (2^p))) cross
+  have modulus : (2:ZMod (2^p))^p = 0 := by exact_mod_cast ZMod.natCast_self (2^p)
+  simp only [map_mul,map_sub,map_pow,map_ofNat,map_natCast,Int.coe_castRingHom,
+    ZMod.natCast_zmod_val,modulus,zero_mul] at hzero
+  exact sub_eq_zero.mp (unit.mul_left_inj.mp (hzero.trans (zero_mul _).symm))
+
+noncomputable def canonicalWord (p : ℕ) (b : Residue p) : ZMod (2^p) :=
+  (integer_word_exists p b).choose
+
+theorem canonicalWord_spec (p : ℕ) (b : Residue p) :
+    reduceScalar p ((canonicalWord p b).val : twoIntegral) = b :=
+  (integer_word_exists p b).choose_spec
+
+theorem canonicalWord_read (p : ℕ) (w : ZMod (2^p)) :
+    canonicalWord p (reduceScalar p (w.val : twoIntegral)) = w :=
+  word_injective p (canonicalWord_spec p _)
+
+noncomputable def liftScalar (p : ℕ) (b : Residue p) : twoIntegral :=
+  (canonicalWord p b).val
+
+theorem residue_error (p : ℕ) (b : twoIntegral) :
+    ∃ e ∈ twoIntegral, ((liftScalar p (reduceScalar p b) : twoIntegral) : ℚ)-b = (2:ℚ)^p*e := by
+  have h : reduceScalar p (liftScalar p (reduceScalar p b)) = reduceScalar p b :=
+    canonicalWord_spec p _
+  obtain ⟨e,he⟩ := Ideal.mem_span_singleton.mp
+    ((Ideal.Quotient.mk_eq_mk_iff_sub_mem _ _).mp h : _ ∈ precisionIdeal p)
+  refine ⟨(e:ℚ),e.property,?_⟩
+  exact congrArg (fun x : twoIntegral => (x:ℚ)) he
 
 /-- A coefficient of the fully reduced local U,V point polynomial meets
 exactly the scalar error contract consumed by tapered recovery. -/

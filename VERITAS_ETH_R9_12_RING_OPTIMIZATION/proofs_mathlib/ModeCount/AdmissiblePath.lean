@@ -21,10 +21,10 @@ inductive SourcePath {F : twoIntegral[X]} {ell : ℕ} (C s lam : ℕ) : Input F 
       (H : ChildNetwork {e // label (rowGroup T.graph (D.layout t ht ha).groups)
           (columnGroup T.graph (D.layout t ht ha).groups) e=g}
         {v // (D.layout t ht ha).groups v=g} D.P
-        (Working F ell (nodePrecision T.wires D.a D.u T.p t)))
+        (RingUV F ell))
       (inherit : H.vertex=groupedVertex T.graph (D.layout t ht ha).groups g)
       (packet : H.packet=fun e => halfPacket D.packet e.val) :
-      SourcePath C s lam (childInput (T.depth+1) _ H)
+      SourcePath C s lam (childInput (T.depth+1) (nodePrecision T.wires D.a D.u T.p t) H)
 
 theorem SourcePath.reachable {F : twoIntegral[X]} {ell C s lam : ℕ} {T : Input F ell}
     (path : SourcePath C s lam T) : Reachable C s lam T := by

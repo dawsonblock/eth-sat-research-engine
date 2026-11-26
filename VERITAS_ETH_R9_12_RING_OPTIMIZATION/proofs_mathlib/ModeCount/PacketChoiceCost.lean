@@ -53,6 +53,34 @@ theorem positive_tag_coefficient (a : Row → Option Tag → R) :
     rw [hd]; exact (mem_filter.mp hc).2
   · intros; rfl
 
+/-- The executable rejects a requested degree above the number of rows before
+enumerating one constant or positive-tag choice per row. -/
+noncomputable def rowChoices (a : Row → Option Tag → R) : R :=
+  if ∑ z, (b z).val ≤ Fintype.card Row then
+    ∑ c ∈ univ.filter (fun c : Row → Option (PositiveTags b) => powers p (fullChoice b c)=b),
+      ∏ r, a r (fullChoice b c r)
+  else 0
+
+theorem rowChoices_eq (a : Row → Option Tag → R) : rowChoices b a = coefficient p a b := by
+  classical
+  unfold rowChoices
+  split_ifs with h
+  · exact (positive_tag_coefficient b a).symm
+  · symm
+    unfold coefficient
+    apply sum_eq_zero
+    intro c hc
+    exfalso
+    apply h
+    rw [← (mem_filter.mp hc).2]
+    let wt : Option Tag → ℕ := Option.elim' 0 (fun _ => 1)
+    have bound := histogram_weight wt c
+    rw [Fintype.sum_option] at bound
+    change ∑ z, histogram c (some z) ≤ Fintype.card Row
+    calc ∑ z, histogram c (some z) = ∑ r, wt (c r) := by simpa [wt] using bound
+         _ ≤ ∑ _r : Row, 1 := sum_le_sum (fun r _ => by cases hh : c r <;> simp [wt])
+         _ = _ := by simp
+
 /-- With nonzero powers the arity guard in PacketTensor.entry bounds the
 full Cartesian loop, including the rows rejected by its histogram check. -/
 theorem packet_choice_count (L : ℕ) (rows : Fintype.card Row≤L)

@@ -208,3 +208,26 @@ def test_precision_reuse_preserves_budget_and_validation(monkeypatch):
     for p in (7, 3):
         with pytest.raises(ResourceLimit, match="elapsed-time allowance exhausted"):
             ring.at_precision(p)
+
+
+def test_recovery_proof_extractor_tracks_values_and_control_flow():
+    import runpy
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    extractor = runpy.run_path(str(root / "scripts/extract_recovery_word.py"))
+    source = extractor["SOURCE"].read_text()
+    definitions = extractor["OUTPUT"].read_text()
+    translate = extractor["translate"]
+    assert translate(source) == definitions
+    for original, changed in (
+        ("scaled * (value & self.mask)", "scaled + (value & self.mask)"),
+        ("other.multiplicity+k-1,k", "other.multiplicity+k+1,k"),
+    ):
+        assert translate(source.replace(original, changed)) != definitions
+    for original, changed in (
+        ("if loss > self.guard:", "if loss < self.guard:"),
+        ("for k in range(q-i):", "for k in range(q-i-1):"),
+    ):
+        with pytest.raises(ValueError, match="control flow"):
+            translate(source.replace(original, changed))

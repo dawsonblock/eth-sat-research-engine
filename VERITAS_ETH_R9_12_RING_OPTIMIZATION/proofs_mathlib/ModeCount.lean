@@ -55,3 +55,5 @@ import ModeCount.PackingResources
 import ModeCount.NativeScratch
 import ModeCount.NativeLeaf
 import ModeCount.PaddedCallCost
+import ModeCount.RecoveryResources
+import ModeCount.MutableReciprocal

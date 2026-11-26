@@ -17,8 +17,8 @@ inductive Reachable {F : twoIntegral[X]} {ell : ℕ} (C s lam : ℕ) : Input F e
       (H : ChildNetwork {e // label (rowGroup T.graph (D.layout t ht ha).groups)
           (columnGroup T.graph (D.layout t ht ha).groups) e = g}
         {v // (D.layout t ht ha).groups v = g} D.P
-        (Working F ell (nodePrecision T.wires D.a D.u T.p t))) :
-      Reachable C s lam (childInput (T.depth+1) _ H)
+        (RingUV F ell)) :
+      Reachable C s lam (childInput (T.depth+1) (nodePrecision T.wires D.a D.u T.p t) H)
 
 def pathAllowance (C s lam d : ℕ) := C*s*(1+d*(40+8*lam))
 
