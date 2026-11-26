@@ -29,7 +29,7 @@ and refinement to the mutable executable are separate obligations.
 
 For the manuscript's greedy-hash lemma, `GreedyHashes.accepted_exact` counts ordered clause choices and all coefficient-bit choices. Repeated indices retain their multiplicity. `GreedyHashes.greedy_exact` proves exactness after three rows per variable for any complete candidate order and exact common-zero score, given the initial survivor-distance bound. The choice of a minimum uses the score alone. The proof counts false survivors only to analyze the selected row.
 
-`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. Applying it to the sourced constructor still requires proving its local-code enumeration, Walsh mixing bound, and shortening correspondence. The grouped polynomial query construction is proved below. The global bound on the number of sparsification nodes remains open.
+`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. The constructed matrix satisfies these hypotheses by the local-code search, Walsh mixing and coordinate-shortening proofs described below. The sharp variable-dependent bound on the number of sparsification nodes remains open.
 
 ## Qualification
 
@@ -74,7 +74,7 @@ representative at one gives the integer read by the branch accumulator.
 successive polynomial division by $Y^2-Y$. `SparseSubsetIndex.wire_sum`
 proves the lexicographic Boolean indexing of a single block, including padding.
 `SparseGreedyCount.exact_count` uses the proved sparse sum for each greedy
-score. The remaining initial-distance premise follows from a single violation
+score. For this earlier specialization, the initial-distance premise follows from a single violation
 when the number of clauses is at most the candidate length.
 `SparseGreedyCount.signed_count` applies that case to signed clauses over all
 declared variables. The result holds for any complete candidate order.
@@ -126,7 +126,7 @@ precision, counter logic, block decoding, local entry expressions and
 accumulator. Run `python3 scripts/extract_grouped_formulas.py` to check them.
 
 The remaining obligations include a refinement of the entire live Python/C++
-execution, the distance construction for unrestricted parity reduction, the
+execution, the
 sharp sparsification tree size, and global bit-time and peak working-space bounds.
 The scan charge measures this one loop. It excludes incidence construction,
 entry evaluation, recursive work, and proof storage.
@@ -160,10 +160,8 @@ bounds `R` even with duplicates, tautologies or empty clauses.
 | `candidate_space` | The selector has at most `(mass(S)+1)*2^k` distinct width/core pairs for a current formula `S`. |
 | `node_counter` | The number of processed nodes plus the remaining stack potential is at most `3^R`. The potential is a proof device. The source maintains a node counter. |
 
-The arbitrary-density Python entry uses parity-check queries at the leaves.
-Its numerical correspondence requires the full sparse-check distance bridge.
-The independent concrete instantiation of `scheduled_count` uses
-`FixedDensityProgram.count` at the leaves, including the degree fallback.
+The earlier `SparseTraversal.scheduled_count` uses `FixedDensityProgram.count`
+at the leaves. The parity-query implementation has its own theorem below.
 The bounds above account for pending formula contents and selector
 cardinality. The manuscript's sharper node count in the number of declared
 variables, mutable-executor refinement, and full bit-time and working-space
@@ -172,3 +170,43 @@ bounds remain open.
 Run `python3 scripts/extract_sparse_split.py` to check the reviewed Python
 selector, parameter search, child equations, and stack traversal. Run
 `bash scripts/check_mode_count_lean.sh` for the proofs.
+
+## Distance of the constructed checks and exact parity-query leaves
+
+For a nonempty leaf with `m` clauses and positive occurrence parameter `B`,
+put `μ = m.bit_length()` and `P = 20000 B² μ²`. The theorem
+`TannerProgram.matrix_distance` constructs the initial matrix and proves
+that every nonempty set of coordinates passing all its rows has weight
+at least `ceil(m/P)`. It applies on both sides of `m = P`.
+
+* `TannerBias.paper_shifts` derives existence from finite exponential moments
+  on the Boolean cube. `TannerLocal.exists_local` counts the matrices that
+  fail on a light nonzero word. `TannerSearch` shows that both first-valid
+  integer searches cover those witnesses, including their shortcut cases.
+* `TannerWalsh.mixing` derives the cut bound from Walsh orthogonality.
+  `TannerChecks.distance` combines it with the two local parity syndromes.
+  Port indices keep parallel edges distinct. `TannerLayout.mask_bit`
+  identifies the retained coordinates on either side after shortening.
+* `TannerProgram.exact_count` uses the resulting distance at every greedy
+  round, with grouped recursive contraction supplying the numerical scores.
+  `TannerReduction.scheduled_count` composes these leaves with the terminating
+  sparsification traversal. For legal signed clauses, at least 20 declared
+  variables and width parameter at least two, its output equals the number
+  of satisfying assignments to all declared variables. The construction
+  selects its own dyadic sparsification parameter, occurrence bound,
+  working group size, initial matrix, and greedy candidate order.
+
+The mathematical search ranges are finite and can be enormous. Python
+checks resource limits before and during these searches and may return
+`INCONCLUSIVE_RESOURCE_LIMIT`. The source gate checks the syntax of the
+reviewed construction and the regression suite exercises shortening and
+rejects changes to its bit operations. Full runtime refinement, a sharp
+sparsification tree-size bound and whole-program complexity remain open.
+
+`TannerDIMACS.exact_count` joins the fixed-density and arbitrary-density
+branches at the parsed file. The selector uses the original clause count.
+The parity route canonicalizes signed literals before finding the maximum
+clause width. The unit-clause case counts free variables and returns zero
+when both signs are required. `TannerUnits.exact_count` proves this by a
+bijection from assignments on the free variables. A file outside the
+recognized DIMACS grammar returns `none` in the mathematical interface.

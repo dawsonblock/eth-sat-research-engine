@@ -96,3 +96,5 @@ import ModeCount.SparseHeavyBranches
 import ModeCount.SparseScanCost
 import ModeCount.SparseGroupedGreedy
 import ModeCount.SparseTraversal
+import ModeCount.TannerDIMACS
+import ModeCount.TannerLayout
