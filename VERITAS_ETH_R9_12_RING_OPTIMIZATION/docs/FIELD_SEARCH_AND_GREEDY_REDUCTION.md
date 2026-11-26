@@ -34,3 +34,55 @@ For the manuscript's greedy-hash lemma, `GreedyHashes.accepted_exact` counts ord
 ## Qualification
 
 `FixedDensityProgram.exact_count` is a theorem about the Lean counting model. The Python and C++ executable still needs an end-to-end refinement for the mutable recursion, entry callbacks, all arithmetic representations, and resource exceptions. Whole-program bit time and peak live space remain open. The register ledger and bounds on call counts discharge different portions of that obligation. Portable certificate replay establishes results on its recorded inputs.
+
+## Returning canonical words
+
+`BaseRoot.word_correct` determines every extension coordinate of the ordered
+root result. The constant coordinate is the corresponding input-ring coefficient
+and each positive extension coordinate is zero. `BaseRoot.result_guard` applies
+this to the Python postcondition that scans the tails of the returned rows.
+`NativeCoordinates.leaf_word` identifies each integer emitted by the modeled
+C++-backed leaf with the canonical coordinate of direct contraction. The result
+covers both native integer paths and arbitrary positive jet lengths.
+
+## Leaf arithmetic costs
+
+`NativeLeafCost.leaf` evaluates the same array fold as `NativeJet.direct` and
+carries work alongside each intermediate value. The schoolbook register model
+charges multiply-accumulates and tap visits using bounded operand widths. The
+jet multiplication visits exactly $\ell(\ell+1)/2$ scalar pairs. The leaf
+bound prices these calls for every vertex at every assignment and adds the
+cost of the entry callbacks at the positions where they are invoked.
+`scheduled_leaf` supplies the exponential factor from the source leaf cutoff.
+`reachable_payload` bounds the bits in the modeled jet arrays and scalar
+scratch slots at a reachable precision. Interpreter dispatch, allocation,
+representation conversion, event sinks, active-frame storage, and callback
+implementations require separate accounting.
+
+## Sparse common-zero scores
+
+`SparseQueryValue.stored_exact_count` proves that the full sum over one
+incidence subset per equation counts the common zeros of any finite system
+of multilinear binary equations. The proof derives the finite binomial
+indicator and its parity value, inverts each local subset sum, and counts
+assignments extending the union of chosen variables. Truncation is justified
+by factoring a two from every marked quadratic. Substitution of $2V$ then
+recovers the ordinary stored jet coefficients. Evaluating their canonical
+representative at one gives the integer read by the branch accumulator.
+
+`SparseDivision.expansion_correct` relates a high-to-low integer scan to
+successive polynomial division by $Y^2-Y$. `SparseSubsetIndex.wire_sum`
+proves the lexicographic Boolean indexing of a single block, including padding.
+`SparseGreedyCount.exact_count` uses the proved sparse sum for each greedy
+score. The remaining initial-distance premise follows from a single violation
+when the number of clauses is at most the candidate length.
+`SparseGreedyCount.signed_count` applies that case to signed clauses over all
+declared variables. The result holds for any complete candidate order.
+
+Run `PYTHONPATH=src python3 scripts/check_sparse_kernels.py` after the Lean
+build to compare the executable Lean division and subset decoders with Python.
+The source gate extracts the root suffix scan, inner jet-loop bound, and
+binary subset width. The sparse theorems concern the full incidence sum.
+Equivalence to the grouped, degree-capped tensor networks, completeness of
+the general sparse-check construction, and whole-executor resource bounds
+remain open.

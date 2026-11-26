@@ -1,4 +1,5 @@
 import ModeCount.FixedDensityProgram
+import ModeCount.ResultLoopExpressions
 
 namespace ModeCount.BaseRoot
 open Creation ReturnedNetwork ReturnedRecovery Hermite Polynomial AdjoinRoot Finset
@@ -43,12 +44,12 @@ private theorem read_integer (p : ℕ) (a : ℤ) :
   rw [←eq]
   simpa using canonicalWord_read p w
 
-private theorem extension_coeff {F : twoIntegral[X]} (h : F.Monic) (hd : 0<F.natDegree)
-    (z : ℤ) : (modByMonicHom h (z : AdjoinRoot F)).coeff 0 = (z : twoIntegral) := by
+private theorem extension_rep {F : twoIntegral[X]} (h : F.Monic) (hd : 0<F.natDegree)
+    (z : ℤ) : modByMonicHom h (z : AdjoinRoot F) = C (z : twoIntegral) := by
   rw [←map_intCast (of F) z]
-  change (modByMonicHom h (mk F (C (z:twoIntegral)))).coeff 0=_
+  change modByMonicHom h (mk F (C (z:twoIntegral)))=_
   rw [modByMonicHom_mk,(modByMonic_eq_self_iff h).mpr
-    (degree_C_le.trans_lt (by rw [degree_eq_natDegree h.ne_zero]; exact_mod_cast hd)),coeff_C_zero]
+    (degree_C_le.trans_lt (by rw [degree_eq_natDegree h.ne_zero]; exact_mod_cast hd))]
 
 variable {R C' : Type} [Fintype R] [Fintype C'] [DecidableEq R] [DecidableEq C'] {m p ell : ℕ}
 
@@ -62,18 +63,18 @@ private theorem direct_map {A B : Type*} [CommRing A] [CommRing B] (g : A →+* 
     direct N (fun v b => g (t v b)) = g (direct N t) := by simp [direct,map_sum,map_prod]
 
 /-- Contract once in the extension and return a reader for its base-ring coordinates. -/
-def run (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
-    (s K : ℕ) (hs : 2 ≤ s) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) : ℕ → ZMod (2^p) :=
+def word (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) : ℕ → ℕ → ZMod (2^p) :=
   let f := FieldControl.field s hs
   let F := integralPolynomial f.poly
   let embed := mapJet (Int.castRingHom (AdjoinRoot F)) ell
   let value := OrderedRoot.contract (p:=p) N (fun a b => embed (liftJet (t a b))) s K
     f.monic f.positive f.irreducible f.degree hell Numbering.ofFinite strong wires
-  fun v => canonicalWord p (coordinate ((f.monic.map (Int.castRingHom twoIntegral)).map (reduceScalar p)) value v 0)
+  fun v u => canonicalWord p (coordinate ((f.monic.map (Int.castRingHom twoIntegral)).map (reduceScalar p)) value v u)
 
-theorem coefficient_correct (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
-    (s K : ℕ) (hs : 2 ≤ s) (hp : 0<p) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) (v : ℕ) :
-    run N t s K hs hell wires strong v = (rep (direct N t)).coeff v := by
+theorem word_correct (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hp : 0<p) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) (v u : ℕ) :
+    word N t s K hs hell wires strong v u = if u=0 then (rep (direct N t)).coeff v else 0 := by
   let f := FieldControl.field s hs
   let F := integralPolynomial f.poly
   let lifted := fun a b => liftJet (t a b)
@@ -87,20 +88,51 @@ theorem coefficient_correct (N : Parent R C' m) (t : R ⊕ C' → List Bool → 
     apply prod_congr rfl
     intro a _
     cases a <;> rfl
-  unfold run
+  unfold word
   rw [OrderedRoot.contract_correct (hp:=hp),reduce_coordinate _ h,Finset.sum_congr rfl (fun x _ => weight x)]
-  change canonicalWord p (reduceScalar p (coordinate h (direct N (fun a b => embed (lifted a b))) v 0)) = _
+  change canonicalWord p (reduceScalar p (coordinate h (direct N (fun a b => embed (lifted a b))) v u)) = _
   rw [direct_map]
-  change canonicalWord p (reduceScalar p ((modByMonicHom h ((rep (embed (direct N lifted))).coeff v)).coeff 0))=_
+  change canonicalWord p (reduceScalar p ((modByMonicHom h ((rep (embed (direct N lifted))).coeff v)).coeff u))=_
   rw [rep_map,coeff_map]
-  change canonicalWord p (reduceScalar p ((modByMonicHom h (↑((rep (direct N lifted)).coeff v) : AdjoinRoot F)).coeff 0)) = _
-  rw [extension_coeff h pos,read_integer]
+  change canonicalWord p (reduceScalar p ((modByMonicHom h (↑((rep (direct N lifted)).coeff v) : AdjoinRoot F)).coeff u)) = _
+  rw [extension_rep h pos,coeff_C]
+  by_cases high : u≠0
+  · simp [high,show canonicalWord p 0=0 from by simpa using canonicalWord_read p 0]
+  have low : u=0 := by omega
+  subst u
+  simp only [ite_true]
+  rw [read_integer]
   let red := Int.castRingHom (ZMod (2^p))
   have back : mapJet red ell (direct N lifted) = direct N t := by
     rw [←direct_map]
     simp [red,lifted,lift_section]
   rw [←back,rep_map,coeff_map]
   rfl
+
+def run (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) (v : ℕ) :=
+  word N t s K hs hell wires strong v 0
+
+theorem coefficient_correct (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hp : 0<p) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) (v : ℕ) :
+    run N t s K hs hell wires strong v = (rep (direct N t)).coeff v := by
+  simpa [run] using word_correct N t s K hs hp hell wires strong v 0
+
+/-- The actual shape of the canonical root integer tuple, including all extension coordinates. -/
+def response (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) :=
+  let read := word N t s K hs hell wires strong
+  (List.range ell).map fun v => (List.range (4*(s-1).size)).map fun u => (read v u).val
+
+abbrev outsideBase := ResultLoop.outsideBase
+
+/-- The executor's post-contraction error branch is unreachable on the represented result. -/
+theorem result_guard (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)
+    (s K : ℕ) (hs : 2 ≤ s) (hp : 0<p) (hell : 0<ell) (wires : m ≤ K*s) (strong : Bool) :
+    outsideBase (response N t s K hs hell wires strong) = false := by
+  have h := Nat.size_pos.mpr (show 0<s-1 by omega)
+  obtain ⟨d,hd⟩ := Nat.exists_eq_succ_of_ne_zero (show 4*(s-1).size ≠ 0 by omega)
+  simp [outsideBase,ResultLoop.outsideBase,response,word_correct N t s K hs hp hell wires strong,hd,List.range_succ_eq_map]
 
 /-- Assemble the returned coefficients into the original truncated ring. -/
 def contract (N : Parent R C' m) (t : R ⊕ C' → List Bool → Jet (ZMod (2^p)) ell)

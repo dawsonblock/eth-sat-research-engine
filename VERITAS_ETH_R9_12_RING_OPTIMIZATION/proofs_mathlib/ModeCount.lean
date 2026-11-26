@@ -87,3 +87,8 @@ import ModeCount.GreedyHashes
 import ModeCount.TannerDistance
 import ModeCount.ClauseParity
 import ModeCount.BaseRoot
+import ModeCount.NativeCoordinates
+import ModeCount.NativeLeafCost
+import ModeCount.SparseGreedyCount
+import ModeCount.SparseDivision
+import ModeCount.SparseSubsetIndex
