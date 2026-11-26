@@ -1,0 +1,23 @@
+# Field construction and greedy parity checks
+
+The fixed-density DIMACS count selects its extension polynomial by a finite integer search. Run the proof gate from this directory's parent with `bash scripts/check_mode_count_lean.sh`. Run `python3 scripts/export_contraction_proofs.py --output-dir <new-directory>` to export the declaration dependencies and replay them through lean4lean. The gate pins the Lean toolchain in `proofs_mathlib/lean-toolchain`.
+
+## Field selection and arithmetic
+
+* `ModeCount.FieldControl.source_spec` identifies the result of the short-circuiting odd-word scan with the first polynomial passing all the Frobenius and proper-divisor tests. `FieldSearch.criterion` proves the test equivalent to irreducibility for a polynomial of the prescribed positive degree. `FieldSearch.found` proves existence on the actual candidate interval for every solver size of at least two. The existence proof can use classical mathematics. The selected index itself is computed by a Lean program on natural numbers.
+* `BinaryPolynomial.remainder_spec`, `product_spec`, and `gcd_spec` interpret bit shifts and XOR as operations in the polynomial ring over the two-element field. Leading-bit cancellation strictly reduces the current remainder width. For the admitted odd words, `FieldControl.candidate_guards` also verifies the initial degree, constant bit, and top-bit checks.
+* `scripts/extract_field_search.py` extracts the candidate expression, modular square, divisor guard, and rejection expression from the Python source. It checks the five arithmetic loop bodies against their reviewed statement shapes. This is a source drift check. It relies on Python's integer, control-flow, and import semantics.
+* `FieldInverse.inverse_unit` proves that the binary exponentiation seed followed by Newton updates produces a multiplicative inverse in the requested quotient. Each update may round the power-basis coefficients at its new precision. The theorem requires the input parity word and modulus word to represent the stated residue polynomials.
+* `FieldBudget.selection_cost` bounds the entire field scan in an explicit register cost model. A word operation is charged by width, modular products include both the multiplication and reduction loops, and the stage charge allows a GCD at every step. Sequential phases release their scratch space. The bound covers the arithmetic payload. Python object headers, allocator behavior, callbacks, and certificate storage have separate costs.
+
+## Arbitrary-density reduction
+
+`ClauseParity.clause_value` proves the signed-clause expansion evaluates to its violation indicator, including repeated variables. `ClauseParity.row_equation` proves that cancelling repeated monomials preserves each parity equation.
+
+For the manuscript's greedy-hash lemma, `GreedyHashes.accepted_exact` counts ordered clause choices and all coefficient-bit choices. Repeated indices retain their multiplicity. `GreedyHashes.greedy_exact` proves exactness after three rows per variable for any complete candidate order and exact common-zero score, given the initial survivor-distance bound. The choice of a minimum uses the score alone. The proof counts false survivors only to analyze the selected row.
+
+`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. Applying it to the sourced constructor still requires proving its local-code enumeration, Walsh mixing bound, and shortening correspondence. The general sparse polynomial query construction and the sparsification cost also require verification.
+
+## Qualification
+
+`FixedDensityProgram.exact_count` is a theorem about the Lean counting model. The Python and C++ executable still needs an end-to-end refinement for the mutable recursion, entry callbacks, all arithmetic representations, and resource exceptions. Whole-program bit time and peak live space remain open. The register ledger and bounds on call counts discharge different portions of that obligation. Portable certificate replay establishes results on its recorded inputs.

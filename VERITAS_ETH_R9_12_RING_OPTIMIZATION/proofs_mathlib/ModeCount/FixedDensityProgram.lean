@@ -1,6 +1,6 @@
 import ModeCount.CNFOrderedCount
 import ModeCount.CNFNumbering
-import ModeCount.CNFField
+import ModeCount.FieldControl
 import ModeCount.FixedDensityCount
 
 namespace ModeCount.FixedDensityProgram
@@ -59,13 +59,13 @@ theorem count_correct (raw : List (List ℤ)) (valid : DIMACSBody.valid n raw)
     field.monic field.positive field.irreducible field.degree Numbering.ofFinite false raw valid
   simpa only [count,orderedWord_eq,FixedDensityCount.count,FixedDensityCount.viaNetwork] using correct
 
-/-- The well-defined total field choice removes the caller-supplied polynomial
+/-- The verified odd-word field search removes the caller-supplied polynomial
 and numbering from the mathematical file-to-count statement. -/
 def runText (density : Option ℕ) (text : String) : Option ℕ := do
   let (n,raw) ← DIMACSText.read text
   if density.any (fun d => decide (raw.length>d*n)) then none
   else if valid : DIMACSBody.valid n raw then
-    let field := Classical.choice (CNFField.available (size n (CNFPositions.canonical raw)) (Nat.le_max_left ..))
+    let field := FieldControl.field (size n (CNFPositions.canonical raw)) (Nat.le_max_left ..)
     some (count raw valid field)
   else none
 

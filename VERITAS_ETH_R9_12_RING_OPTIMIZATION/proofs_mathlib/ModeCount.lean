@@ -81,3 +81,8 @@ import ModeCount.OrderedRoot
 import ModeCount.FixedDensityProgram
 import ModeCount.CNFRootResources
 import ModeCount.CNFNormalizeTwice
+import ModeCount.FieldInverse
+import ModeCount.FieldBudget
+import ModeCount.GreedyHashes
+import ModeCount.TannerDistance
+import ModeCount.ClauseParity
