@@ -80,6 +80,8 @@ def syntax_tree(node):
         fields = [(name, syntax_tree(value)) for name, value in ast.iter_fields(node)
                   if value is not None and not (isinstance(value, list) and not value)]
         return [type(node).__name__, fields]
+    if node is Ellipsis:
+        return ["Ellipsis"]
     if isinstance(node, list):
         return [syntax_tree(item) for item in node]
     return node

@@ -70,6 +70,14 @@ class Encoding:
     precision: int
 
 
+def _equality_nodes(degree):
+    return 0 if degree == 0 else max(1, degree - 2)
+
+
+def _attachment(degree, occurrence):
+    return min(max(0, occurrence - 1), _equality_nodes(degree) - 1)
+
+
 def encode(formula,budget=None):
     budget=Budget() if budget is None else budget
     formula=formula.normalize(budget)
@@ -85,19 +93,13 @@ def encode(formula,budget=None):
     # Connect in clause-port order, independent of the order variables occur.
     endpoints={}
     for variable,clause_vertices in sorted(occurrences.items()):
-        d=len(clause_vertices)
-        if d<=2:
-            eq=vertex(EqualityTensor(d,p))
-            for cv in clause_vertices:endpoints[(cv,variable)]=eq
-        else:
-            chain=[vertex(EqualityTensor(3,p)) for _ in range(d-2)]
-            for cv in clause_vertices[:2]:endpoints[(cv,variable)]=chain[0]
-            for j,cv in enumerate(clause_vertices[2:-2],1):endpoints[(cv,variable)]=chain[j]
-            if d==3:
-                endpoints[(clause_vertices[2],variable)]=chain[0]
-            else:
-                for cv in clause_vertices[-2:]:endpoints[(cv,variable)]=chain[-1]
-            for left,right in zip(chain,chain[1:]):connect(left,right)
+        degree = len(clause_vertices)
+        chain = [vertex(EqualityTensor(min(3, degree), p))
+                 for _ in range(_equality_nodes(degree))]
+        for occurrence, cv in enumerate(clause_vertices):
+            endpoints[cv, variable] = chain[_attachment(degree, occurrence)]
+        for left, right in zip(chain, chain[1:]):
+            connect(left, right)
     for cv,clause in enumerate(formula.clauses):
         for literal in clause:connect(cv,endpoints[(cv,abs(literal))])
     budget.items(2*len(edges)+len(tensors),'CNF network description')

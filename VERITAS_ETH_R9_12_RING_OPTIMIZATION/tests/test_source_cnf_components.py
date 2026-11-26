@@ -71,3 +71,41 @@ def test_declared_variables_survive_normalization_and_source_gate_rejects_drift(
     normalized = formula.normalize(Budget())
     assert normalized == cnf.Formula(3, ((1,),))
     assert cnf.count_fixed_density(formula, max_density=2)["count"] == 4
+
+
+def test_subdivided_chain_ports_have_prescribed_order_and_degree():
+    for degree in range(1, 13):
+        formula = cnf.Formula(degree + 2, tuple((1, k + 2) for k in range(degree)))
+        encoded = cnf.encode(formula)
+        network = encoded.network
+        first_equality = degree
+        width = max(1, degree - 2)
+        chain_ids = list(range(first_equality, first_equality + width))
+        if degree < 4:
+            expected = [first_equality] * degree
+        else:
+            expected = [chain_ids[0]] * 2 + chain_ids[1:-1] + [chain_ids[-1]] * 2
+        edges = network.edges()
+        clauses = [v for v in network.vertices if type(v.tensor) is ClauseTensor]
+        assert [edges[v.ports[0] ^ 1][0] for v in clauses] == expected
+        for k, (left, right) in enumerate(zip(chain_ids, chain_ids[1:])):
+            assert edges[2*k] == (left, k)
+            assert edges[2*k+1] == (right, k)
+        assert network.wires == 2 * (2*degree + max(0, degree-3))
+        assert encoded.unused == 1
+
+
+def test_source_gate_rejects_changed_chain_and_parser(monkeypatch):
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    gate = runpy.run_path(str(scripts / "extract_cnf_chain.py"))
+    sources = {name: (gate["PACKAGE"] / name).read_text() for name in gate["PINS"]}
+    gate["check_callers"](sources)
+    assert gate["extract"](sources["cnf.py"]) == gate["OUTPUT"].read_text()
+    with pytest.raises(ValueError, match="_attachment"):
+        gate["extract"](sources["cnf.py"].replace("occurrence - 1", "occurrence + 1"))
+    for old, new in (("2*edge+1", "2*edge"), ("if header is None or current", "if header is None and current")):
+        changed = sources["cnf.py"].replace(old, new)
+        assert changed != sources["cnf.py"]
+        with pytest.raises(ValueError, match="unreviewed"):
+            gate["check_callers"]({**sources, "cnf.py": changed})

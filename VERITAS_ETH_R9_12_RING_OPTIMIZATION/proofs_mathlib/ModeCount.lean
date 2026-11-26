@@ -77,3 +77,7 @@ import ModeCount.SourceCostTree
 import ModeCount.ReturnedNetwork
 import ModeCount.PacketStorage
 import ModeCount.OrderedRoot
+
+import ModeCount.FixedDensityProgram
+import ModeCount.CNFRootResources
+import ModeCount.CNFNormalizeTwice
