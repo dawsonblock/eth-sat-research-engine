@@ -395,3 +395,7 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.FieldBudget.selection_cost
 #print axioms ModeCount.ClauseParity.clause_value
 #print axioms ModeCount.ClauseParity.row_equation
+#print axioms ModeCount.BaseRoot.rep_map
+#print axioms ModeCount.BaseRoot.lift_section
+#print axioms ModeCount.BaseRoot.coefficient_correct
+#print axioms ModeCount.BaseRoot.exact_contraction

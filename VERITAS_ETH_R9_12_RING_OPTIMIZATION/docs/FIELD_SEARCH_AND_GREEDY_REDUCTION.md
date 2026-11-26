@@ -10,6 +10,19 @@ The fixed-density DIMACS count selects its extension polynomial by a finite inte
 * `FieldInverse.inverse_unit` proves that the binary exponentiation seed followed by Newton updates produces a multiplicative inverse in the requested quotient. Each update may round the power-basis coefficients at its new precision. The theorem requires the input parity word and modulus word to represent the stated residue polynomials.
 * `FieldBudget.selection_cost` bounds the entire field scan in an explicit register cost model. A word operation is charged by width, modular products include both the multiplication and reduction loops, and the stage charge allows a GCD at every step. Sequential phases release their scratch space. The bound covers the arithmetic payload. Python object headers, allocator behavior, callbacks, and certificate storage have separate costs.
 
+## General tensor inputs
+
+`ModeCount.BaseRoot.exact_contraction` proves equality in the original ring
+`(ℤ/2^pℤ)[V]/(V^ell)` for arbitrary tables on a validated ordered bipartite network.
+The inputs are the tables, wire identities, port orders, positive precision and jet length,
+size parameters with `2 ≤ s` and `m ≤ K*s`, and the mode-weight policy.
+The model picks the field polynomial, lifts every input coefficient, runs the ordered
+root contraction, and reads the constant extension-field coordinate of each jet coefficient.
+The proof covers both root dispatch branches, including direct enumeration when
+the recursion preflight falls back. It uses no caller-supplied field or recursive identity.
+Its equality holds at every admitted size. Runtime and storage bounds for those branches
+and refinement to the mutable executable are separate obligations.
+
 ## Arbitrary-density reduction
 
 `ClauseParity.clause_value` proves the signed-clause expansion evaluates to its violation indicator, including repeated variables. `ClauseParity.row_equation` proves that cancelling repeated monomials preserves each parity equation.
