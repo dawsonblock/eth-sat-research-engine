@@ -22,12 +22,32 @@ The array table readers use little-endian port positions. Higher precision reads
 
 `ModeCount.SourceCNF.packed_count` applies the recursive tensor theorem to the clause/equality construction under its explicit component-naming and field hypotheses. `ModeCount.SourceCNF.normalize_count` and `ModeCount.SourceCNF.leaves_sum` account for declared variables and disjoint splits. A program that accepts arbitrary DIMACS still needs a proof that its parser and constructors establish those hypotheses.
 
+## From the stored packet to the recursive call
+
+For wire occurrence `e`, packet ordinal `k` and slot number `s`, `ModeCount.PacketOrdinal.records_exact` proves
+
+```text
+(s, e) belongs to returned_packet[k].slots  ↔  packet(e) = k and slot(e) = s.
+```
+
+Its input is the parent's occurrence table, vertex label order and active coordinate. The record model visits directed classes in first-occurrence order, numbers each occurrence within its class, appends the encoded pair and sorts the stored tuples lexicographically. The proof derives membership, wire uniqueness and order through those operations. It covers repeated endpoints and empty padded keys. `PacketSlots.cauchy_difference` proves that two stored slot numbers yield exactly the integer difference used by the kernel. The Lean plan constructor `Creation.compilePacked` now reads the numeric slot from these records at every depth. Its existing well-founded recursion and Hermite recovery use that slot.
+
+`NetworkEdges.validated_ends` derives both endpoint lookups from the validator's per-side uniqueness and total of twice the wire count. `ReturnedNetwork.Parent.point_on_parent` uses the parent vertex tuple and its ordered port lists to construct the inherited group and port maps. The sequential point fold executes 64 child calls and 64 multiplications per retained tuple, including calls after a zero factor.
+
+`ReturnedChildRun.invoke` constructs a dense child network, retains the integral inherited entry function, freezes the new packet entry at its creation precision and calls the well-founded solver at the next depth. `complete_point` proves that these calls finish in the total Lean model and return the exact deformed point. This discharges the child-value premise of the earlier point theorem.
+
+`ReturnedHermite.recovered_parent` starts with ordered vertex and port tuples and supplied tensor entries. At every active Hermite node it samples the recursive point on the finite-extension grid, obtains the full normalized polynomial by Newton interpolation, reads the tapered coefficients with the integer guard, and reassembles the parent ring element. Its conclusion is the original Boolean wire sum reduced to the requested precision. It permits parallel wires, isolated vertices, arbitrary port interactions, positive jet length, and both admissible first weights. It requires valid endpoint data, the field and grid-capacity hypotheses, and the active parameter inequalities. Descendants use the typed well-founded solver. Correspondence between all Python operations and this model remains an executable refinement obligation.
+
+`OrderedRoot.contract` uses the root wire bound, the preflight decision, the leaf threshold, and the manuscript schedule at depth zero. The direct branch enumerates little-endian assignments and reads vertices in input order. On admission, the proof obtains the active precision-level and grid-capacity inequalities from the preflight checks. The recursion uses the prescribed packed policy on descendants with the supplied valid numberings. `OrderedRoot.contract_correct` states the resulting equality for both branches after field selection. Its assumptions include the defining polynomial's degree and irreducibility, positive precisions and jet length, and total tensor entry functions.
+
+The packet inventory contains exactly one occupied record per input wire. For packet width exponent `a` and wire count `m`, fixed-width storage for the two integer fields of all occupied records is `m * (a + floor(log2(m)) + 1)` bits for positive `m`, and zero bits for `m = 0`. Along a depth-first call path the total number of occupied records is at most 32/29 times the root wire count. This follows from the constructed child inequality `32 * child_wires ≤ 3 * parent_wires`. Python object headers, padded keys, dictionary state, sorting workspace and tensor coefficients need their own space bounds.
+
 ## Results and remaining gates
 
 | Source operation | Checked result | Remaining dependency for the public executable |
 | --- | --- | --- |
-| Child description and packet entries | Source half-edge order, inherited port reads, row-then-column packet ports, empty packets, affine choice sums, creation-precision readback and signed Cauchy arithmetic | Composition from the validated parent object, allocation of the actual child and recursive callbacks through the complete driver |
-| Parent point and recovery | Retained-mode order and group products; successful point-fold values and exact local call/add/multiply counts; existing Newton and tapered-Hermite readback theorem | Combine the padded traversal, scalar primitive interpretation, field search, exceptions and resource limits into a source simulation for every depth |
+| Child description and packet entries | Source half-edge order, inherited port reads, row-then-column packet ports, empty packets, affine choice sums, creation-precision readback and signed Cauchy arithmetic | Connect Python allocation, dictionary access and callback evaluation to the checked dense child input and its frozen entries |
+| Parent point and recovery | Ordered retained modes, total typed child calls, exact group products and loop counts, Newton coefficients, and tapered Hermite reconstruction of the original parent sum | Combine the padded traversal, scalar primitive interpretation, field search, exceptions and resource limits into a source simulation for every depth |
 | Admission | The source preflight visits upper counts obtained by repeated division by eight. It examines all eligible depths, terminates, and eventually admits the manuscript schedule for every fixed C | Relate schedule primitives, degree-root calculation and all reachable input representations to that scan |
 | Rational costs | Common-denominator and magnitude bounds for partial sums and completed reciprocal convolutions; bounds for reverse Horner prefixes and the final weight denominator | Price rational normalization, all integer operations, memory management and original callbacks. Instantiate whole-run bit-time and peak-space theorems |
 | SAT | Normalization and model counts, the equation for equality components and clause ports, integer recovery, declared-variable factor, density selector and disjoint split identities | Prove the parser, component validator and branch constructors produce the formal inputs; prove cost, termination and the dense parity/hash and common-zero reductions |

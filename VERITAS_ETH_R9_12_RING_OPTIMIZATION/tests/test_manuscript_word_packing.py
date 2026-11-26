@@ -97,3 +97,27 @@ def test_packing_source_gate(monkeypatch):
         gate['check_packer'](pack.replace('height >> equal', 'height >> (equal+1)'))
     with pytest.raises(ValueError):
         gate['check_packer'](pack.replace('initial=score', 'initial=score\n    edges=edges[:1]'))
+
+    for before, after in (
+        ("(address.slot,e)", "(address.slot ^ 1,e)"),
+        ("tuple(sorted(occupied.get((pattern, index), ())))", "tuple(occupied.get((pattern,index), ()))"),
+        ("    index: int\n    slots:", "    misplaced: int\n    slots:"),
+    ):
+        # Preserve wire coverage while tampering with the numerical slot or record interpretation.
+        assert before in pack
+        with pytest.raises(ValueError):
+            gate['check_packer'](pack.replace(before, after))
+    encoding = run_path(str(root / 'scripts/extract_mode_iterator.py'))
+    raw = encoding['PACKING'].read_text()
+    encoding['check_slot_encoder'](raw)
+    with pytest.raises(ValueError):
+        encoding['check_slot_encoder'](raw.replace("    packet: int\n    slot: int", "    slot: int\n    packet: int"))
+    network = (gate['PACKER'].parent / "model.py").read_text()
+    gate['check_network'](network)
+    for before, after in (
+        ("len(owners)!=2*self.wires", "len(owners)<self.wires"),
+        ("(ends['row'][e],ends['column'][e])", "(ends['column'][e],ends['row'][e])"),
+    ):
+        assert before in network
+        with pytest.raises(ValueError):
+            gate['check_network'](network.replace(before, after))

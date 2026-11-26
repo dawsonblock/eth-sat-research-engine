@@ -38,7 +38,9 @@ noncomputable def compilePacked {ell e : ℕ} {f : ℤ[X]} (mf : f.Monic) (pos :
   let d := PacketOrdinal.packed edges vs base
   let num := numbering.edge.symm
   let pkt := fun x => d.packet (num x)
-  let sl := fun x => (⟨d.slot (num x),PacketOrdinal.packed_within edges vs base _⟩ : Fin (2^a))
+  let sl := fun x => (⟨PacketOrdinal.returnedSlot edges vs a (num x),by
+    rw [PacketOrdinal.returnedSlot_eq edges vs base]; exact PacketOrdinal.packed_within edges vs base _⟩ : Fin (2^a))
+  have readSlot (x) : (sl x).val=d.slot (num x) := PacketOrdinal.returnedSlot_eq edges vs base _
   have rows v : (univ.filter fun n => (edges n).1=v).card≤D.degreeLimit :=
     (reindex_card numbering.edge (fun x => T.graph.vertex x=v)).le.trans (D.rows v)
   have cols v : (univ.filter fun n => (edges n).2=v).card≤D.degreeLimit :=
@@ -53,7 +55,7 @@ noncomputable def compilePacked {ell e : ℕ} {f : ℤ[X]} (mf : f.Monic) (pos :
     apply PacketOrdinal.packed_injective edges vs base
     have keyEq := congrArg Prod.fst eq
     have slEq := congrArg Prod.snd eq
-    exact Prod.ext keyEq (congrArg Fin.val slEq)
+    exact Prod.ext keyEq ((readSlot x).symm.trans ((congrArg Fin.val slEq).trans (readSlot y)))
   let index := fun t => val2 (signedNode (2^a) (nodeIndex a t))
   let cnt := T.wires*(2^(a+1)-1)+1
   let localPlan (t : ℚ) (ht : t∈grid (a+1) (2^a)) (ha : 0<taper D.u (height T.wires D.u) t) :
@@ -76,6 +78,8 @@ noncomputable def compilePacked {ell e : ℕ} {f : ℤ[X]} (mf : f.Monic) (pos :
       capacity := by rw [workingGrid_length]; exact Nat.lt_succ_self _
       nontrivial := working_nontrivial f mf pos ell p hell (by dsimp [p,nodePrecision]; have := D.precision; omega) }
     intro r c same cross
+    change (sl r).val/2^(index t)%2 = (sl c).val/2^(index t)%2
+    rw [readSlot,readSlot]
     apply point.crossing_orientation (num r) (num c) same
     rw [(PacketOrdinal.packed_labels edges vs ix _).1,(PacketOrdinal.packed_labels edges vs ix _).2]
     simpa [PacketOrdinal.produced,edges,num,s,labels,rowGroup,columnGroup] using cross

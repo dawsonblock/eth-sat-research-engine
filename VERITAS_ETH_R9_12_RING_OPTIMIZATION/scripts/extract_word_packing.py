@@ -90,6 +90,56 @@ def caller_digest(ctor):
     return sha256(stable.encode("ascii")).hexdigest()
 
 
+# NetworkEdges interprets the two owner dictionaries on validated wire IDs.
+# Check both the cardinality guard and the little-endian output wire enumeration.
+NETWORK_RECORDS = """
+@dataclass(frozen=True)
+class Vertex:
+    side: str
+    identity: int
+    ports: tuple[int, ...]
+    tensor: object
+
+
+@dataclass(frozen=True)
+class Network:
+    wires: int
+    vertices: tuple[Vertex, ...]
+
+    def __post_init__(self):
+        natural(self.wires,'wire count')
+        if type(self.vertices) is not tuple:raise ValueError('immutable vertices required')
+        seen=set();owners=set()
+        for v in self.vertices:
+            if type(v) is not Vertex or v.side not in ('row','column') or (v.side,v.identity) in seen:
+                raise ValueError('distinct tagged vertex identities required')
+            natural(v.identity,'vertex identity');seen.add((v.side,v.identity))
+            if type(v.ports) is not tuple or len(v.ports)!=v.tensor.arity:
+                raise ValueError('tensor port arity mismatch')
+            for e in v.ports:
+                natural(e,'edge')
+                if e>=self.wires or (v.side,e) in owners:raise ValueError('invalid or repeated wire endpoint')
+                owners.add((v.side,e))
+        if len(owners)!=2*self.wires:raise ValueError('each wire requires both endpoints')
+
+    @property
+    def maximum_degree(self):return max((len(v.ports) for v in self.vertices),default=0)
+
+    def edges(self):
+        ends={side:{} for side in ('row','column')}
+        for v in self.vertices:
+            for e in v.ports:ends[v.side][e]=v.identity
+        return tuple((ends['row'][e],ends['column'][e]) for e in range(self.wires))
+"""
+
+
+def check_network(source):
+    selected = [n for n in ast.parse(source).body
+                if isinstance(n, ast.ClassDef) and n.name in ("Vertex", "Network")]
+    if [canonical(n) for n in selected] != [canonical(n) for n in ast.parse(NETWORK_RECORDS).body]:
+        raise ValueError("unsupported wire endpoint validation or lookup")
+
+
 def check_packer(source):
     module = ast.parse(source)
     functions = {n.name: n for n in module.body if isinstance(n, ast.FunctionDef)}
@@ -100,6 +150,26 @@ def check_packer(source):
     if sum(canonical(node) == canonical(loop) for node in body) != 1:
         raise ValueError("unsupported packing label traversal")
     required = [
+        "from veritas.research.eth_packing_v26.packet_bijection import encode_class_offset",
+        """@dataclass(frozen=True)
+class Packet:
+    pattern: tuple[tuple[int,int], ...]
+    index: int
+    slots: tuple[tuple[int,int], ...]""",
+        """@dataclass(frozen=True)
+class Layout:
+    a: int
+    r: int
+    rows: object
+    columns: object
+    packets: tuple[Packet, ...]
+    padded_height: int
+    variance_scaled: int
+
+    @property
+    def L(self): return 1 << self.a
+
+    def labels(self, side): return self.rows if side == 'row' else self.columns""",
         "from .word_packing import best_word, score as word_score",
         "word_count = r**a",
         "score = word_score(edges,labels['row'],labels['column'],word_count,budget)",
@@ -175,6 +245,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
+    check_network((PACKER.parent / "model.py").read_text())
     check_packer(PACKER.read_text())
     generated = translate(SOURCE.read_text())
     if args.write:

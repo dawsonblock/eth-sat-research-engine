@@ -1,4 +1,4 @@
-import ModeCount.PackedPoint
+import ModeCount.PacketSlots
 import ModeCount.ReturnedPacking
 import ModeCount.KeyCount
 namespace ModeCount.PacketOrdinal
@@ -73,6 +73,30 @@ theorem packed_labels (i : Fin a) (e : Fin m) : (packed edges vs i).row e=(produ
 
 theorem packed_within (i : Fin a) (e : Fin m) : (packed edges vs i).slot e<2^a :=
   slot_within _ _ _ _ _ _ e
+
+/-- The sorted slot records returned in each padded packet, at its enumerated ID. -/
+noncomputable def records (a : ℕ) (k : Fin (keys 64 a (classHeight edges vs a)).length) :=
+  PacketSlots.contents (directed ∘ produced (a:=a) edges vs) ((keys 64 a (classHeight edges vs a)).get k)
+
+theorem records_exact (i : Fin a) (k) (slot : ℕ) (e : Fin m) :
+    (slot,e) ∈ records edges vs a k ↔
+      (packed edges vs i).packet e=k ∧ (packed edges vs i).slot e=slot :=
+  PacketSlots.slot_agreement _ (dir_width edges vs) (dir_alphabet edges vs)
+    (height_dvd edges vs) (in_height edges vs) i k slot e
+
+theorem records_cover (i : Fin a) (k) (e : Fin m) :
+    (∃ slot, (slot,e) ∈ records edges vs a k) ↔ (packed edges vs i).packet e=k := by
+  simp_rw [records_exact edges vs i]
+  simp
+
+theorem records_nd (a : ℕ) (k) : ((records edges vs a k).map Prod.snd).Nodup :=
+  PacketSlots.wires_nodup _ _
+
+noncomputable def returnedSlot (a : ℕ) (e : Fin m) :=
+  PacketSlots.number (directed ∘ produced (a:=a) edges vs) e
+
+theorem returnedSlot_eq (i : Fin a) (e : Fin m) :
+    returnedSlot edges vs a e = (packed edges vs i).slot e := PacketSlots.number_eq _ _
 
 theorem packed_injective (i : Fin a) : let d := packed edges vs i
     Function.Injective (fun e => (d.packet e,d.slot e)) := by

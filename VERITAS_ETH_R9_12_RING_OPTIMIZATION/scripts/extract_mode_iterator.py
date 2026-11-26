@@ -238,6 +238,15 @@ def check_slot_encoder(source):
     """Check the two assignments defining the pattern and the full slot loop."""
     module = ast.parse(source)
     funcs = {n.name: n for n in module.body if isinstance(n, ast.FunctionDef)}
+    record, = [n for n in module.body if isinstance(n, ast.ClassDef) and n.name == "PacketAddress"]
+    if ast.get_docstring(record) is not None:
+        record.body.pop(0)
+    match(ast.parse("""@dataclass(frozen=True, order=True)
+class PacketAddress:
+    pattern: tuple[tuple[int, int], ...]
+    packet: int
+    slot: int
+""").body[0], record, {})
     pattern = ast.parse("""
 pattern = tuple((min(x,y), max(x,y)) for x,y in zip(row,column))
 equal_coordinates = tuple(i for i,(x,y) in enumerate(pattern) if x==y)
