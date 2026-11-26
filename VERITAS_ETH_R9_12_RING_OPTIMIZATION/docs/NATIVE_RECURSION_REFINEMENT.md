@@ -59,12 +59,12 @@ returns the parent's unique word, even when the rational jet sum differs from
 the integral parent by a nonzero multiple of the target modulus. The fold
 reduces after every addition. Its one-coordinate state is always below
 $2^{p+G}$ for precision $p$ and guard $G$. For the weights, `loopWeight_eq` proves that each local signed-binomial
-recurrence, truncated convolution across other nodes and reverse Horner sum
+recurrence, truncated convolution across other nodes and rolling weight computation
 gives the Hermite functional on any finite rational grid. The recursive model
 generates its weights this way. `array_fold_eq` proves that a fresh buffer,
 row-major updates at index $i+k$, and skipping zero input rows give exactly
 the same convolution at every retained order. The source gate extracts the factor recurrence,
-Horner expression and final weight expression from Python, as well as the
+initial Horner update, tail scale and consecutive-weight transition from Python, as well as the
 accumulator update, low-bit test and shift. The recursive evaluator uses this
 readback in every active call. Its list of terms specifies the sum. The
 resource proof bounds the unmasked update intermediate by $2^{2(p+G)}$,

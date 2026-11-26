@@ -20,13 +20,24 @@ def functional(node,nodes,alpha,degree,budget):
             if left:
                 for k in range(q-i):budget.tick();combined[i+k]+=left*factor[k]
         inverse=combined
-    x=Fraction(-node.t,alpha);weights=[]
-    for j in range(min(q,degree+1)):
-        value=Fraction(0)
-        # Horner evaluation avoids separately recomputing every rational power.
-        for coefficient in reversed(inverse[:q-j]):
-            budget.tick();value=value*x+coefficient
-        weights.append(at_zero*x**j*value)
+    count = min(q, degree + 1)
+    if count <= 0:
+        return ()
+    x = Fraction(-node.t, alpha)
+    value = Fraction(0)
+    for coefficient in reversed(inverse):
+        budget.tick()
+        value = value * x + coefficient
+    current = at_zero * value
+    weights = [current]
+    if count > 1:
+        tail_scale = at_zero * x**q
+        for j in range(1, count):
+            budget.tick()
+            # Multiplication by x advances all powers. Drop the old last
+            # coefficient, whose new power is always q.
+            current = current * x - tail_scale * inverse[q-j]
+            weights.append(current)
     return tuple(weights)
 
 
@@ -135,4 +146,7 @@ def recover(M,a,u,target_ring,evaluate_point,*,experimental_precision=False):
         polynomial=interpolate_values(degree,ring,lambda z:evaluate_point(node,z,ring))
         for coefficient,weight in zip(polynomial,weights):
             accumulator.add(weight, coefficient, budget)
+        # The next Newton interpolation can descend recursively. Release this
+        # node's polynomial and weights before that suspension.
+        del polynomial, weights, coefficient, weight
     return accumulator.result()

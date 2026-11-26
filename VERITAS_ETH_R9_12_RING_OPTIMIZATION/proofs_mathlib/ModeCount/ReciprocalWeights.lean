@@ -3,6 +3,10 @@ import ModeCount.NewtonArrays
 import ModeCount.PythonRecoveryWord
 import Mathlib.RingTheory.PowerSeries.WellKnown
 
+/-- Reference formula for a single Taylor weight with its full Horner prefix. -/
+def ModeCount.PythonRecoveryWord.weight (outer x : ℚ) (j : ℕ) (value : ℚ) : ℚ :=
+  outer * x^j * value
+
 namespace ModeCount.Hermite
 open Finset Polynomial
 open scoped Polynomial PowerSeries
@@ -134,12 +138,38 @@ private theorem sourceHorner_eq (x : ℚ) (n : ℕ) (v : ℕ → ℚ) :
   | zero => rfl
   | succ n ih => simp [sourceHorner,PythonRecoveryWord.horner,NewtonArrays.horner,ih]
 
+private theorem horner_last (x : ℚ) (n : ℕ) (v : ℕ → ℚ) :
+    NewtonArrays.horner x (n+1) v = NewtonArrays.horner x n v + v n*x^n := by
+  simp only [NewtonArrays.horner_eq, NewtonArrays.poly, NativeProduct.value,
+    eval_finsetSum, eval_add, eval_mul, eval_C, eval_pow, eval_X, sum_range_succ]
+
+/-- State after j transitions of the weight loop. The fixed tail scale is
+computed only once by the executable. -/
+def rollingWeight (outer x : ℚ) (q : ℕ) (v : ℕ → ℚ) : ℕ → ℚ
+  | 0 => PythonRecoveryWord.initialWeight outer (sourceHorner x q v)
+  | j+1 => PythonRecoveryWord.advanceWeight (rollingWeight outer x q v j) x
+      (PythonRecoveryWord.tailScale outer x q) (v (q-(j+1)))
+
+theorem rollingWeight_eq (outer x : ℚ) (q : ℕ) (v : ℕ → ℚ) (j : ℕ) (hj : j<q) :
+    rollingWeight outer x q v j =
+      PythonRecoveryWord.weight outer x j (NewtonArrays.horner x (q-j) v) := by
+  induction j with
+  | zero => simp [rollingWeight, PythonRecoveryWord.initialWeight, PythonRecoveryWord.weight,
+      sourceHorner_eq]
+  | succ j ih =>
+    let n := q-(j+1)
+    have prev : q-j=n+1 := by dsimp [n]; omega
+    have powers : x^q=x^(j+1)*x^n := by rw [←pow_add]; congr 1; dsimp [n]; omega
+    rw [rollingWeight, ih (by omega), prev, horner_last]
+    change (outer*x^j*(NewtonArrays.horner x n v + v n*x^n))*x -
+      outer*x^q*v n = outer*x^(j+1)*NewtonArrays.horner x n v
+    rw [powers,pow_succ]; ring
+
 /-- Weights obtained from the local factor recurrences, convolution and reverse
 Horner loop, on an arbitrary finite rational grid at every retained order. -/
 noncomputable def loopWeight (S : Finset ℚ) (q : ℚ → ℕ) (t α : ℚ) (j : ℕ) : ℚ :=
   let inv := (factorsAt S q t α).foldl (factorStep (q t)) (fun k => if k=0 then 1 else 0)
-  PythonRecoveryWord.weight (∏ v ∈ S.erase t, (-v/(t-v))^(q v)) (-t/α) j
-    (sourceHorner (-t/α) (q t-j) inv)
+  rollingWeight (∏ v ∈ S.erase t, (-v/(t-v))^(q v)) (-t/α) (q t) inv j
 
 theorem loopWeight_eq (S : Finset ℚ) (q : ℚ → ℕ) (t α : ℚ) (j : ℕ) (hj : j<q t) :
     loopWeight S q t α j = weight ((outer S q t).eval 0) (-t/α)
@@ -161,7 +191,7 @@ theorem loopWeight_eq (S : Finset ℚ) (q : ℚ → ℕ) (t α : ℚ) (j : ℕ) 
     rw [one_mul] at h
     exact h.trans (series_prefix P s _ (by simp [P,outer_self]) hinv hk)
   let x := -t/α
-  rw [loopWeight,PythonRecoveryWord.weight,← outer_zero,sourceHorner_eq,NewtonArrays.horner_eq]
+  rw [loopWeight,rollingWeight_eq _ _ _ _ _ hj,PythonRecoveryWord.weight,← outer_zero,NewtonArrays.horner_eq]
   simp only [NewtonArrays.poly,NativeProduct.value,eval_finsetSum,eval_mul,eval_C,eval_pow,eval_X,weight]
   rw [show q t-1+1=q t by omega, mul_assoc, Finset.mul_sum]
   congr 1

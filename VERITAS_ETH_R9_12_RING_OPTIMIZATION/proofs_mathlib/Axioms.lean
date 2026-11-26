@@ -539,3 +539,15 @@ example : ModeCount.enum [1, 2] 4 = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3,
 #print axioms ModeCount.SparseTreeSize.selected_tree
 #print axioms ModeCount.SparseTreeSize.scheduled_steps
 #print axioms ModeCount.SparseTreeSize.subexponential_steps
+#print axioms ModeCount.Hermite.rollingWeight_eq
+#print axioms ModeCount.SourceCost.weightSteps_arity
+#print axioms ModeCount.SourceCost.execution_weightLedger
+#print axioms ModeCount.SourceCost.weightSteps_tree
+#print axioms ModeCount.SourceCost.scheduled_weightSteps
+#print axioms ModeCount.SourceCost.suspended_weight_slots
+#print axioms ModeCount.SourceCost.frame_weight_slots
+#print axioms ModeCount.Hermite.rolling_denominator
+#print axioms ModeCount.Hermite.rolling_magnitude
+#print axioms ModeCount.Hermite.advance_denominators
+#print axioms ModeCount.Hermite.rolling_array_storage
+#print axioms ModeCount.SourceCost.suspended_newton_bits

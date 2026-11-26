@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/veritas/research/manuscript/recovery.py"
 OUTPUT = ROOT / "proofs_mathlib/ModeCount/PythonRecoveryWord.lean"
 REVIEWED = "1035790946a9c862a5cdc302543b74a0b0b5561d99f039dd61ebca95135ed453"
-WEIGHT_SKELETON = "23046b16eb9bc64e9a24364b137dff0562b3326be4be2654828fafb54254fa2d"
+WEIGHT_SKELETON = "49e13dc9a803a97e8f1fabdd1742d9852922b322312c5e090ac6e34c322b09dc"
 OPERATORS = {ast.Add: "+", ast.Mult: "*", ast.BitAnd: "&&&", ast.RShift: ">>>"}
 
 
@@ -48,14 +48,21 @@ def weight_functions(source):
 
     horner, = [n.value for n in ast.walk(fn) if isinstance(n, ast.Assign) and
                ast.unparse(n.targets[0]) == "value" and isinstance(n.value, ast.BinOp)]
+    def assigned(name):
+        return [n.value for n in ast.walk(fn) if isinstance(n, ast.Assign)
+                and ast.unparse(n.targets[0]) == name]
+    initial, advance = assigned("current")
+    tail, = assigned("tail_scale")
     definitions = []
     for name, expr, args, names in (
         ("factor", appended("factor"), "(prev r m k : ℚ)",
          {"factor[-1]": "prev", "ratio": "r", "other.multiplicity": "m", "k": "k"}),
         ("horner", horner, "(value x coefficient : ℚ)",
          {"value": "value", "x": "x", "coefficient": "coefficient"}),
-        ("weight", appended("weights"), "(outer x : ℚ) (j : ℕ) (value : ℚ)",
-         {"at_zero": "outer", "x": "x", "j": "j", "value": "value"}),
+        ("initialWeight", initial, "(outer value : ℚ)", {"at_zero": "outer", "value": "value"}),
+        ("tailScale", tail, "(outer x : ℚ) (q : ℕ)", {"at_zero": "outer", "x": "x", "q": "q"}),
+        ("advanceWeight", advance, "(current x tail coefficient : ℚ)",
+         {"current": "current", "x": "x", "tail_scale": "tail", "inverse[q - j]": "coefficient"}),
     ):
         text = ast.get_source_segment(source, expr)
         if shape.count(text) != 1:

@@ -14,7 +14,7 @@ OUTPUT = ROOT / "proofs_mathlib/ModeCount/SourceCostExpressions.lean"
 # reviewed source. An extra invocation, early exit or conditional skip requires
 # reviewing the correspondence again. Arithmetic is emitted separately below.
 REVIEWED = {
-    "recover": "9790363675d65e74ddb82684e249699a0ac57efb191cef5014bed74f6127552a",
+    "recover": "c1f09ac5c1146ab75dc695fcb7aef85a4fd3af4dd1072838de29057d834bc7b0",
     "interpolate_values": "325b7927d2d66d323988e42a0d1ca2ba5031f4503ae3e0ade5759883961b0ec2",
     "point_contraction": "06a3687857b52e91f76d95ad99d856bfe8afc029cc609a064bb57d900b05f17f",
     "hermite_nodes": "e12d2a57cf15f3762d64fc313df218e88d98f92dc1bc854de527aa8ad15575a4",

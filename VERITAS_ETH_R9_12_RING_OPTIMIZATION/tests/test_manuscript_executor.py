@@ -223,11 +223,94 @@ def test_recovery_proof_extractor_tracks_values_and_control_flow():
     for original, changed in (
         ("scaled * (value & self.mask)", "scaled + (value & self.mask)"),
         ("other.multiplicity+k-1,k", "other.multiplicity+k+1,k"),
+        ("current * x - tail_scale", "current * x + tail_scale"),
     ):
         assert translate(source.replace(original, changed)) != definitions
     for original, changed in (
         ("if loss > self.guard:", "if loss < self.guard:"),
         ("for k in range(q-i):", "for k in range(q-i-1):"),
+        ("for j in range(1, count):", "for j in range(2, count):"),
     ):
         with pytest.raises(ValueError, match="control flow"):
             translate(source.replace(original, changed))
+
+
+def test_rolling_weights_recover_each_monomial_on_an_asymmetric_grid():
+    from veritas.research.manuscript.parameters import Node
+    from veritas.research.manuscript.recovery import functional
+
+    # Testing every monomial gives a square nonsingular confluent system for
+    # these independent local coordinates (the nodes are distinct rationals).
+    nodes = [Node(-3, 0, 5, 40), Node(-1, 0, 2, 40), Node(2, 1, 3, 40)]
+    alpha = 8
+    degree = sum(n.multiplicity for n in nodes) - 1
+    rows = [functional(node, nodes, alpha, degree, budget()) for node in nodes]
+    for k in range(degree + 1):
+        value = sum(w * comb(k, j) * node.t**(k-j) * alpha**j
+                    for node, row in zip(nodes, rows)
+                    for j, w in enumerate(row) if j <= k)
+        assert value == int(k == 0)
+    for node, row in zip(nodes, rows):
+        for count in range(node.multiplicity + 1):
+            assert functional(node, nodes, alpha, count - 1, budget()) == row[:count]
+
+
+@pytest.mark.parametrize('q,count', [(1, 1), (16, 1), (16, 7), (16, 16)])
+def test_weight_loop_work_and_budget(q, count):
+    from veritas.research.manuscript.parameters import Node
+    from veritas.research.manuscript.recovery import functional
+    from veritas.research.manuscript.resources import ResourceLimit
+
+    node = Node(3, 0, q, 80)
+    work = q + count - 1
+    meter = Budget(Limits(max_work=work))
+    weights = functional(node, [node], 8, count - 1, meter)
+    assert weights == tuple(Fraction(-3, 8)**j for j in range(count))
+    assert meter.work == work
+    if work > 1:
+        with pytest.raises(ResourceLimit):
+            functional(node, [node], 8, count - 1, Budget(Limits(max_work=work - 1)))
+
+
+def test_recovery_releases_previous_arrays_before_next_node(monkeypatch):
+    import weakref
+    from veritas.research.manuscript import recovery
+
+    class Tracked(list):
+        pass
+
+    arrays = []
+    original_weights = recovery.functional
+    original_polynomial = recovery.interpolate_values
+
+    def tracked_weights(*args, **kwargs):
+        assert all(ref() is None for ref in arrays)
+        result = Tracked(original_weights(*args, **kwargs))
+        arrays.append(weakref.ref(result))
+        return result
+
+    def tracked_polynomial(*args, **kwargs):
+        result = Tracked(original_polynomial(*args, **kwargs))
+        arrays.append(weakref.ref(result))
+        return result
+
+    monkeypatch.setattr(recovery, 'functional', tracked_weights)
+    monkeypatch.setattr(recovery, 'interpolate_values', tracked_polynomial)
+    ring = Ring(7, 19, 2, budget())
+    assert recover(1, 1, 1, ring, lambda node, x, working: working.integer(3)) == ring.integer(3)
+    assert len(arrays) == 4
+    assert all(ref() is None for ref in arrays)
+
+
+def test_ring_rejects_precision_and_jet_length_before_allocation():
+    from veritas.research.manuscript.resources import ResourceLimit
+
+    meter = Budget(Limits(max_items=16, max_integer_bits=64))
+    ring = Ring(4, 19, 1, meter)
+    # Either value exceeds the platform index width. Allocating a mask or a
+    # tuple first would raise OverflowError instead of a controlled refusal.
+    oversized = 1 << 100
+    with pytest.raises(ResourceLimit, match='coefficient exceeds integer bit allowance'):
+        ring.at_precision(oversized)
+    with pytest.raises(ResourceLimit, match='ring element exceeds allocation item allowance'):
+        Ring(4, 19, oversized, meter)

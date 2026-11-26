@@ -101,3 +101,4 @@ import ModeCount.TannerLayout
 import ModeCount.SparseInsertions
 import ModeCount.SparseReachableAdmission
 import ModeCount.SparseTreeSize
+import ModeCount.RecoveryTraversalCost

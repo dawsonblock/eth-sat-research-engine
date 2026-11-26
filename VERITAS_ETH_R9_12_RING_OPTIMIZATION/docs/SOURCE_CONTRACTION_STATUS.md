@@ -20,6 +20,27 @@ The array table readers use little-endian port positions. Higher precision reads
 
 `ModeCount.SourceCost.execution_calls` bounds the number of calls in a completed tree whose child inputs obey the proved wire, group and precision invariants. For sufficiently large λ with 2^(λ−1) ≤ s ≤ 2^λ and a reachable root of bounded size, its bound is exp((2^11 · 2π√34 · C + 1)s/√λ). The proof enumerates signed nodes, Newton points, retained tuples and groups, including repeated requests, then sums through the actual stopping depth. Assigning a bit cost and a live-space bound to each such visit remains open.
 
+### Hermite weight computation inside a recursive call
+
+At one node let `v[k]` be the reciprocal-series coefficients, `q` the multiplicity, `E` the outer factor evaluated at zero, and `x = -t/α`. The source computes each required weight in order from
+
+```text
+W[0]   = E * Horner(x, v[0:q])
+W[j+1] = x * W[j] - (E * x^q) * v[q-1-j].
+```
+
+The exponent of the discarded term is always `q`. The source computes its scale once whenever a second weight is required. `rollingWeight_eq` proves equality with a separate Horner evaluation of the defining prefix for every retained order. `computedWeight_eq` connects the resulting sequence to the tapered grid functional. The source extractor checks the loop structure and translates its rational update expressions. The arithmetic interpretation assumes exact Python `Fraction` semantics.
+
+For a full jet the final loop stage takes `2q − 1` iterations, previously `q(q+1)/2`. The first `q` iterations perform Horner updates and the next `q − 1` advance the weight. For example, at `M=24, a=3, u=2, t=7`, the 72 exact weights agreed with revision `96970eb42c`. Final-stage iterations fell from 2,628 to 143. Including reciprocal construction, the same routine used 27,276 work units, down from 29,761. Exponentiation and large-integer operations have separate costs.
+
+For a completed modeled padded traversal, let `H` count just those final-stage iterations over all visits, and `N` count all contraction calls, including the root. The zero exponent tuple exists at each sampled point and generates 64 group calls. Since every active multiplicity fits the sample grid, `32H + 1 ≤ N`. The tree sum counts repeated child requests individually. The scheduled call theorem then bounds this component across recursion.
+
+While a parent waits for a child it holds at most one completed weight tuple. Recovery releases the previous node’s polynomial and tuple before proceeding to the next node. Each active tuple has at most `4M` rational slots. If the root has `M₀` wires, the wire decrease bounds the sum of these tuple lengths on a suspended branch by `128M₀/29`. Ring construction also checks the configured bit-width and item allowances before allocating the precision mask or jet vectors. The slot bound counts tuple entries. The underlying rationals and the interpreter need additional space.
+
+At Newton sample index `i`, each suspended parent holds `i` polynomial jets and `i+1` scalar basis coefficients. With extension degree `e`, jet length `ell` and child precision `p`, their fixed-width coordinate payload is `(i*ell + i+1)*e*p` bits. `suspended_newton_bits` derives a polynomial bound on the sum of those bits through a reachable call stack under the root jet-length and scale bounds. It uses the index from the request, the precision passed to that child and the wire decrease for its group. The bound covers the two interpolation arrays at child callbacks. Transient arrays during an update, reciprocal scratch, and the process heap have separate costs.
+
+If the reduced denominators of the input coefficients divide `D` and their magnitudes are at most `B`, each normalized output denominator divides `den(E) D den(x)^q` and its magnitude is at most `|E| B (1+|x|)^q`. Both multiplication results feeding a transition have reduced denominators dividing `den(E) D den(x)^(q+1)`. The array-storage theorem derives the denominator and magnitude inputs from the actual sequence of reciprocal factors, starting from the unit series. Converting these estimates to a whole-program bit-time and heap bound still requires pricing normalization and the other contraction phases.
+
 ## From DIMACS text to an integer
 
 `ModeCount.FixedDensityProgram.exact_count` applies to every file accepted by the formal DIMACS grammar. A supplied density limit checks the original clause count. On acceptance the result is the number of Boolean assignments to all declared variables satisfying the input clauses. The theorem has no caller-supplied component bijection, child answer, field polynomial or ordering hypothesis. It includes the two immediate answers, exhaustive counting at the degree exception, and the ordered recursive root at the source size, coefficient precision and default mode weight. The root itself dispatches between direct contraction and the active schedule.

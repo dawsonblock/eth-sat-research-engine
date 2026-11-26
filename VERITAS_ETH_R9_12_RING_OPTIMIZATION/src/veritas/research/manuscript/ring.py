@@ -54,9 +54,10 @@ class Ring:
         # them once. Plain instance attributes replace the former @property
         # recomputation (millions of bit_length calls per contraction).
         e = self.f.bit_length()-1
+        object.__setattr__(self, 'e', e)
+        self._check_limits()
         zero_scalar = (0,)*e
         for name, value in (
-            ('e', e),
             ('mask', (1 << self.p)-1),
             ('zero_scalar', zero_scalar),
             ('one_scalar', (1,)+(0,)*(e-1)),
@@ -65,7 +66,6 @@ class Ring:
             ('f_bits', tuple((self.f >> j) & 1 for j in range(e))),
         ):
             object.__setattr__(self, name, value)
-        self._check_limits()
 
     def _check_limits(self):
         self.budget.bits(self.p, 'coefficient')

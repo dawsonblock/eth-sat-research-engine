@@ -14,6 +14,10 @@ def factor (prev r m k : ℚ) : ℚ := (((-prev) * r) * (((m + k) - 1) / k))
 
 def horner (value x coefficient : ℚ) : ℚ := ((value * x) + coefficient)
 
-def weight (outer x : ℚ) (j : ℕ) (value : ℚ) : ℚ := ((outer * (x ^ j)) * value)
+def initialWeight (outer value : ℚ) : ℚ := (outer * value)
+
+def tailScale (outer x : ℚ) (q : ℕ) : ℚ := (outer * (x ^ q))
+
+def advanceWeight (current x tail coefficient : ℚ) : ℚ := ((current * x) - (tail * coefficient))
 
 end ModeCount.PythonRecoveryWord
