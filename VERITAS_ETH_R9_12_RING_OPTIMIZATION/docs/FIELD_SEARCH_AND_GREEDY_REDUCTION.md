@@ -210,3 +210,41 @@ clause width. The unit-clause case counts free variables and returns zero
 when both signs are required. `TannerUnits.exact_count` proves this by a
 bijection from assignments on the free variables. A file outside the
 recognized DIMACS grammar returns `none` in the mathematical interface.
+
+## Clause changes at a split and eventual degree admission
+
+For a normalized formula, `SparseInsertions.split_changes` identifies the
+new clauses in each child after subsumption. The first child inserts the core.
+The second inserts all distinct petals and the negated core units that were
+absent in the parent. Every removed clause contains a strictly smaller, newly
+inserted clause that survives in that child. The petals have width
+`c - H.card` and number at least `M^(c - H.card)`. These statements apply
+at every reachable split by `SparseInsertions.reachable_reduced`. Charging
+a deletion once at a single split still leaves the cumulative number of
+charges along an entire path to be bounded.
+
+For each fixed clause width `k ≥ 2`,
+`SparseReachableAdmission.reachable_preflight` gives one cutoff in the
+declared variable count. Above that cutoff every nontrivial reached leaf's
+modeled grouped-degree check succeeds, on every heavy-variable assignment.
+The theorem quantifies over **all** candidate lists of length at most `3*n`
+and over every incidence cap. At round `i < 3*n`, scoring any proposed
+candidate adds one row to the `i` previous rows. This includes a candidate
+whose score causes the greedy search to discard it.
+
+The leaf-density proof bounds the number of clauses using the variable
+occurrence bound. The Tanner and greedy rows then give at most `6*n`
+tests, each involving only polylogarithmically many variables for fixed
+width. Restricting a parity equation to a heavy assignment can only remove
+variable incidences. Every remaining free variable satisfies the source
+frequency threshold. The balanced blocks therefore have total row and
+column loads at most `O(n^(3/4) polylog(n))`. Each indexed width
+`ceil(log2(binomial(N,d)))` is at most `N`, so the degree dynamic program
+also obeys that bound. Eventually it fits the source limit
+`ceil(s^(9/10))`, since `s ≥ n`. The theorem establishes existence of
+a cutoff and gives no measured practical crossover.
+
+The formal admission result concerns this particular fallback to exhaustive
+counting. Source extraction checks the reviewed binomial updates, maximum
+recurrence and heavy threshold. A complete executable refinement and global
+bit-time and space bounds remain open.

@@ -383,6 +383,21 @@ theorem reachable_width {M k : ℕ} (hm : 2≤M) {root : ClauseSet} {ss : List C
     · exact a
     exact ih S (List.mem_cons_of_mem _ hs)
 
+theorem reachable_bounded {M n : ℕ} (hm : 2≤M) {root : ClauseSet} {ss : List ClauseSet}
+    (valid : bounded n root) (reachable : Reach M root ss) : ∀ S∈ss,bounded n S := by
+  obtain ⟨_,run⟩ := reachable
+  induction run with
+  | initial => simpa
+  | pop _ _ ih => exact fun S h => ih S (List.mem_cons_of_mem _ h)
+  | push _ eq ih =>
+    obtain ⟨a,b⟩ := child_bounds (ih _ (List.mem_cons_self ..)) (picked hm eq)
+    intro S hs
+    rcases List.mem_cons.mp hs with rfl|hs
+    · exact b
+    rcases List.mem_cons.mp hs with rfl|hs
+    · exact a
+    exact ih S (List.mem_cons_of_mem _ hs)
+
 theorem emitted_variable_bound {M k : ℕ} (hm : 2≤M) {root S : ClauseSet} {ss : List ClauseSet}
     (small : width k root) (reachable : Reach M root (S::ss)) (stop : pick S M=none) (z : ℤ) :
     (S.filter (fun C => z∈C)).card + (S.filter (fun C => -z∈C)).card ≤

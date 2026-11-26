@@ -56,6 +56,70 @@ def translate(source):
           if isinstance(n, ast.Assign) and len(n.targets) == 2)])
     admission = functions["_degree_admission"]
     check("K = __admission", [admission.body[1]])
+    # The proof of eventual admission models the integer DP and the source's
+    # heavy-variable threshold. Keep their executable control flow in scope.
+    check("""return tuple(sorted((i, v) for i in test_group
+        for v in (set().union(*system[i]) if system[i] else set()) if v in variable_set))""",
+          functions["_incidences"].body[1:])
+    check("""budget.items(len(test_groups) * len(variable_groups), 'incidence size grid')
+sizes = []
+for tests in test_groups:
+    row = []
+    for variables in variable_groups:
+        N = len(_incidences(system, tests, set(variables)))
+        budget.tick(N + 1)
+        row.append(N)
+    sizes.append(row)
+limit = Schedule(s).delta
+checked = 0
+witness = None
+for side, groups in (('row', sizes), ('column', tuple(zip(*sizes)))):
+    for index, incidences in enumerate(groups):
+        degree = _maximum_indexed_degree(incidences, K, budget)
+        if degree > checked:
+            checked = degree
+            witness = (side, index)
+if checked > limit:
+    return dict(admitted=False, degree=checked, limit=limit, side=witness[0],
+                group=witness[1], degree_cap=K)
+return dict(admitted=True, degree=checked, limit=limit)""", admission.body[2:])
+    maximum = functions["_maximum_indexed_degree"]
+    check("""capacity = min(K, sum(N // 2 for N in incidence_sizes))
+budget.items(3 * (capacity + 1), 'degree-admission dynamic program')
+budget.tick(len(incidence_sizes) + 1)
+dp = [0] * (capacity + 1)
+for N in incidence_sizes:
+    last = min(N // 2, capacity)
+    if not last:
+        continue
+    widths = [0]
+    coefficient = 1
+    for d in range(1, last + 1):
+        budget.tick()
+        budget.bits(coefficient.bit_length() + N.bit_length(), 'degree-admission binomial intermediate')
+        coefficient = coefficient * (N - d + 1) // d
+        widths.append((coefficient - 1).bit_length())
+    following = [0] * (capacity + 1)
+    for available in range(capacity + 1):
+        best = 0
+        for d in range(min(last, available) + 1):
+            budget.tick()
+            best = max(best, dp[available - d] + widths[d])
+        following[available] = best
+    dp = following
+return dp[-1]""", maximum.body[4:])
+    section = functions["common_zeros"].body[-1].body
+    start = next(i for i, node in enumerate(section) if isinstance(node, ast.Assign)
+                 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "lam")
+    check("""lam = max(1, (n - 1).bit_length())
+nu = max(1, (lam - 1).bit_length())
+s = n * nu
+scope_sizes = scopes(system)
+N0 = sum(len(I) for I in scope_sizes)
+root = isqrt(lam)
+D_star = max(1, -(-N0 // n)) * (root if root * root == lam else root + 1)
+heavy = sorted(v for v in range(n) if sum(1 for I in scope_sizes if v in I) > D_star)""",
+          section[start:start + 8])
     bound = expression(captures["__cap"], {"k_bound": "k", "a": "a", "ell": "ell"})
     other = expression(captures["__admission"], {"k_bound": "k", "len(system)": "a", "ell": "ell"})
     if bound != other:

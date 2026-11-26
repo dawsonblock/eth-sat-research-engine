@@ -21,6 +21,12 @@ def test_grouped_source_contract(monkeypatch):
                      ("tuple(row[0] for row", "tuple(row[-1] for row"),
                      ("index |= bit << j", "index |= bit << (j+1)"),
                      ("widths[gg][h] for gg in range(g)", "widths[g][gg] for gg in range(g)"),
+                     ("if checked > limit:", "if checked >= limit:"),
+                     ("tuple(zip(*sizes))", "tuple(sizes)"),
+                     ("dp[available - d]", "dp[available]"),
+                     ("(coefficient - 1).bit_length()", "coefficient.bit_length()"),
+                     ("root * root == lam", "root * root <= lam"),
+                     ("> D_star)", ">= D_star)"),
                      ("if counts[v] == 0", "if counts[v] > 0")):
         with pytest.raises(ValueError):
             translate(source.replace(old, new))
