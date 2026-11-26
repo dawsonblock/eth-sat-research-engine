@@ -149,18 +149,16 @@ private theorem restrict_hits (ms : Finset (Finset V)) (x : Finset V) :
 
 /-- Unindexed incidence-subset formula for a sparse system. Its integer readback
 counts assignments to every declared variable, including unused ones. -/
-def value (ms : I → Finset (Finset V)) : Jet (Fintype.card V) :=
-  let k := Fintype.card V
+def valueAt (k : ℕ) (ms : I → Finset (Finset V)) : Jet k :=
   ∑ c : I → Finset V, if ∀ i,c i ⊆ scope (ms i) then
-      (2 : Jet k)^(k-(univ.biUnion c).card) *
+      (2 : Jet k)^(Fintype.card V-(univ.biUnion c).card) *
         ∏ i,SparseIncidences.coefficient (fun x => factor k (hits (ms i) x)) (c i) else 0
 
-theorem exact_count (ms : I → Finset (Finset V)) :
-    (wordMap _ (value ms)).val=(models ms).card := by
-  let k := Fintype.card V
+theorem exact_count_at (k : ℕ) (ms : I → Finset (Finset V)) (enough : Fintype.card V ≤ k) :
+    (wordMap _ (valueAt k ms)).val=(models ms).card := by
   have eq := SparseIncidences.common_sum (scope ∘ ms) (fun i x => factor k (hits (ms i) x))
   change (wordMap k _).val=_
-  change _ = value ms at eq
+  change _ = valueAt k ms at eq
   rw [←eq,map_sum]
   have each (x : Finset V) :
       wordMap k (∏ i,factor k (hits (ms i) ((scope ∘ ms) i ∩ x))) =
@@ -175,23 +173,31 @@ theorem exact_count (ms : I → Finset (Finset V)) :
   have sz : (models ms).card < 2^(k+1) := by
     have bound := card_le_univ (models ms)
     rw [Fintype.card_finset] at bound
-    dsimp [k]; rw [pow_succ]; have := Nat.two_pow_pos (Fintype.card V); omega
+    exact bound.trans_lt (Nat.pow_lt_pow_right (by decide) (Nat.lt_succ_of_le enough))
   rw [←sum_filter]
   simp [ZMod.val_natCast,Nat.mod_eq_of_lt sz]
 
+abbrev value (ms : I → Finset (Finset V)) := valueAt (Fintype.card V) ms
+
+theorem exact_count (ms : I → Finset (Finset V)) :
+    (wordMap _ (value ms)).val=(models ms).card := exact_count_at _ _ le_rfl
+
 /-- Same sum with the ordinary h(y)^j coefficients in the V slots. -/
-def storedValue (ms : I → Finset (Finset V)) : Jet (Fintype.card V) :=
-  let k := Fintype.card V
+def storedValueAt (k : ℕ) (ms : I → Finset (Finset V)) : Jet k :=
   ∑ c : I → Finset V, if ∀ i,c i ⊆ scope (ms i) then
-      (2 : Jet k)^(k-(univ.biUnion c).card) *
+      (2 : Jet k)^(Fintype.card V-(univ.biUnion c).card) *
         ∏ i,SparseIncidences.coefficient (fun x => storedFactor k (hits (ms i) x)) (c i) else 0
 
+theorem stored_exact_count_at (k : ℕ) (ms : I → Finset (Finset V)) (enough : Fintype.card V ≤ k) :
+    (storedRead _ (storedValueAt k ms)).val=(models ms).card := by
+  have eq : storeMap k (valueAt k ms)=storedValueAt k ms := by
+    simp [valueAt,storedValueAt,SparseIncidences.coefficient,map_sum,map_prod,apply_ite,map_ofNat,factor_stored]
+  rw [←eq,stored_read,exact_count_at k ms enough]
+
+abbrev storedValue (ms : I → Finset (Finset V)) := storedValueAt (Fintype.card V) ms
+
 theorem stored_exact_count (ms : I → Finset (Finset V)) :
-    (storedRead _ (storedValue ms)).val=(models ms).card := by
-  let k := Fintype.card V
-  have eq : storeMap k (value ms)=storedValue ms := by
-    simp [value,storedValue,SparseIncidences.coefficient,map_sum,map_prod,apply_ite,map_ofNat,factor_stored,k]
-  rw [←eq,stored_read,exact_count]
+    (storedRead _ (storedValue ms)).val=(models ms).card := stored_exact_count_at _ _ le_rfl
 
 end
 end ModeCount.SparseQueryValue

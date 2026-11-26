@@ -9,7 +9,7 @@ variable {V I R : Type*} [DecidableEq V] [CommRing R]
 def coefficient (f : Finset V → R) (s : Finset V) : R :=
   ∑ t ∈ s.powerset, (-1 : R)^(s.card-t.card) * f t
 
-private theorem split (f : Finset V → R) (s : Finset V) (a : V) (fresh : a∉s) :
+theorem split (f : Finset V → R) (s : Finset V) (a : V) (fresh : a∉s) :
     coefficient f (insert a s) = coefficient (fun t => f (insert a t)) s - coefficient f s := by
   rw [coefficient,card_insert_of_notMem fresh,sum_powerset_insert fresh]
   unfold coefficient

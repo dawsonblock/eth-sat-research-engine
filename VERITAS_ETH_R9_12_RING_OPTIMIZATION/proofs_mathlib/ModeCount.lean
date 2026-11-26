@@ -92,3 +92,6 @@ import ModeCount.NativeLeafCost
 import ModeCount.SparseGreedyCount
 import ModeCount.SparseDivision
 import ModeCount.SparseSubsetIndex
+import ModeCount.SparseHeavyBranches
+import ModeCount.SparseScanCost
+import ModeCount.SparseGroupedGreedy

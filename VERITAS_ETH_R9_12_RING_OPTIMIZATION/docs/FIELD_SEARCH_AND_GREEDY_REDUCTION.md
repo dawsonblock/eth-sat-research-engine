@@ -82,7 +82,51 @@ declared variables. The result holds for any complete candidate order.
 Run `PYTHONPATH=src python3 scripts/check_sparse_kernels.py` after the Lean
 build to compare the executable Lean division and subset decoders with Python.
 The source gate extracts the root suffix scan, inner jet-loop bound, and
-binary subset width. The sparse theorems concern the full incidence sum.
-Equivalence to the grouped, degree-capped tensor networks, completeness of
-the general sparse-check construction, and whole-executor resource bounds
-remain open.
+binary subset width.
+
+## From degree arrays to a recursive contraction
+
+For a system of `a` normalized binary polynomial equations with monomial
+degree at most `k`, the producer keeps incidence tuples with total size at most
+`k * (a + 2 * (ell - 1))`. `SparseDegreeCutoff.omitted_product` proves that
+every individual product beyond that bound vanishes. An affine remainder
+costs at most one copy of the input degree. Each quadratic costs at most two
+copies and raises jet order by one. Multiplication adds incidence degrees
+across rows, and jet order `ell` vanishes in the quotient ring.
+
+`SparseGroupedWords.fiber_sum` proves that at a fixed array of cardinalities
+every valid incidence mask contributes exactly once. Padding codes contribute
+zero. `SparseGroupedNetwork.recursive_array_correct` constructs the ordered
+parent with one wire per bit, evaluates each vertex from its incident ports,
+and uses `BaseRoot.exact_contraction` for the numerical value. The column
+factors count unused free variables in disjoint groups. The order in each
+block and the physical wire numbering in `SparseBranchProgram` follow the
+source row-major and little-endian conventions.
+
+`SparseBranchProgram.exact_count` composes the complete degree scan, padded
+decoding, local tensor entries, ordered recursive contraction and final read.
+It works for every finite normalized system and every grouping of its rows
+and variables, at a precision of at least one bit more than the number of
+free variables. `SparseSourceGroups.exact_count` instantiates this result with
+the first positive `J` such that `J^4 ≥ n`, allocating one extra element to
+each of the first remainder blocks in both partitions.
+`SparseHeavyBranches.exact_count` proves that substituting a
+fixed-variable assignment, folding coincident monomials by parity, and
+adding the branch results at the original precision recovers the full count.
+This holds for any partition into fixed and free variables and either
+degree-admission decision. `SparseGroupedGreedy.signed_count` instantiates
+the previously proved signed-CNF case with these grouped recursive scores
+for positive `n` and `P`, `m ≤ P`, and a complete nonempty candidate order.
+
+The Python odometer visits the full rectangular range before filtering.
+`SparseArrayScan.next_at` verifies the rightmost-first carry and overflow.
+`SparseScanCost.scan_charge` counts the source policy charge for every array
+visited, including rejections. Source extraction checks the cap, comparison,
+precision, counter logic, block decoding, local entry expressions and
+accumulator. Run `python3 scripts/extract_grouped_formulas.py` to check them.
+
+The remaining obligations include a refinement of the entire live Python/C++
+execution, the distance construction for unrestricted parity reduction, the
+sparsification cost, and global bit-time and peak working-space bounds.
+The scan charge measures this one loop. It excludes incidence construction,
+entry evaluation, recursive work, and proof storage.
