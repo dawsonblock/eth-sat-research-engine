@@ -29,7 +29,7 @@ and refinement to the mutable executable are separate obligations.
 
 For the manuscript's greedy-hash lemma, `GreedyHashes.accepted_exact` counts ordered clause choices and all coefficient-bit choices. Repeated indices retain their multiplicity. `GreedyHashes.greedy_exact` proves exactness after three rows per variable for any complete candidate order and exact common-zero score, given the initial survivor-distance bound. The choice of a minimum uses the score alone. The proof counts false survivors only to analyze the selected row.
 
-`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. Applying it to the sourced constructor still requires proving its local-code enumeration, Walsh mixing bound, and shortening correspondence. The general sparse polynomial query construction and the sparsification cost also require verification.
+`TannerDistance.shortened` derives the required threshold for shortened codewords from local-code loads and a cut mixing inequality on an occurrence-indexed multigraph. Applying it to the sourced constructor still requires proving its local-code enumeration, Walsh mixing bound, and shortening correspondence. The grouped polynomial query construction is proved below. The global bound on the number of sparsification nodes remains open.
 
 ## Qualification
 
@@ -127,6 +127,48 @@ accumulator. Run `python3 scripts/extract_grouped_formulas.py` to check them.
 
 The remaining obligations include a refinement of the entire live Python/C++
 execution, the distance construction for unrestricted parity reduction, the
-sparsification cost, and global bit-time and peak working-space bounds.
+sharp sparsification tree size, and global bit-time and peak working-space bounds.
 The scan charge measures this one loop. It excludes incidence construction,
 entry evaluation, recursive work, and proof storage.
+
+## Terminating disjoint sparsification
+
+The Python generator selects a core by increasing clause width, decreasing
+core size, and lexicographic literal order. Lean models this by sorting the
+same finite candidate set. `SparseTraversal.picked_priority` proves that
+the first candidate has minimum priority. `SparseParameter.first_trial`
+identifies the first eligible power of two in the parameter search, including
+its integer bit-length stopping rule. For tolerance numerator one and
+denominator `den`, put `F = gamma(k)*den*(5+3*k)+gamma(k)+1`.
+`selected_bound` proves that the selected parameter is at most
+`16*F*(F.size+1)`, where `F.size` is its bit length.
+
+Write `R` for the number of literal occurrences after the initial antichain
+normalization. Suppose a chosen core has size `b` and occurs in `t`
+selected clauses of width `c`. The first child replaces `t*c` literal
+slots by at most `b`. The second replaces them by at most
+`t*(c-b)+b`. Since `b>0` and `t≥2`, each child strictly decreases
+the measure. This argument allows overlapping petals. The original input
+bounds `R` even with duplicates, tautologies or empty clauses.
+
+| Checked result | Scope |
+| --- | --- |
+| `scheduled_count` | Every legal list of DIMACS clauses has its exact integer model count after normalization, parameter selection and finite DFS, using the verified fixed-density contraction routine at each terminal formula. The theorem takes no tree or guessed depth as input. |
+| `successful_count` | For a partial leaf evaluator, a successful traversal returns the initial accumulator plus all pending model counts, provided every successful leaf result is correct. A failed leaf propagates through the accumulator. |
+| `scheduled_occurrences` | Every emitted leaf of a width-`k` input satisfies the two-polarity occurrence bound. For fixed `k` the explicit bound grows as `O_k((den log(2+den))^(k-1))`. |
+| `stack_space` | The pending DFS stack contains at most `R+1` formulas and at most `R*(R+1)` literal occurrences in total. |
+| `candidate_space` | The selector has at most `(mass(S)+1)*2^k` distinct width/core pairs for a current formula `S`. |
+| `node_counter` | The number of processed nodes plus the remaining stack potential is at most `3^R`. The potential is a proof device. The source maintains a node counter. |
+
+The arbitrary-density Python entry uses parity-check queries at the leaves.
+Its numerical correspondence requires the full sparse-check distance bridge.
+The independent concrete instantiation of `scheduled_count` uses
+`FixedDensityProgram.count` at the leaves, including the degree fallback.
+The bounds above account for pending formula contents and selector
+cardinality. The manuscript's sharper node count in the number of declared
+variables, mutable-executor refinement, and full bit-time and working-space
+bounds remain open.
+
+Run `python3 scripts/extract_sparse_split.py` to check the reviewed Python
+selector, parameter search, child equations, and stack traversal. Run
+`bash scripts/check_mode_count_lean.sh` for the proofs.

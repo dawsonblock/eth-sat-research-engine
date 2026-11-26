@@ -95,3 +95,4 @@ import ModeCount.SparseSubsetIndex
 import ModeCount.SparseHeavyBranches
 import ModeCount.SparseScanCost
 import ModeCount.SparseGroupedGreedy
+import ModeCount.SparseTraversal
