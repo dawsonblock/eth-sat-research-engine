@@ -17,6 +17,8 @@ def test_grouped_source_contract(monkeypatch):
                      ("p = ell = n + 1", "p = ell = n")):
         assert translate(source.replace(old, new)) != expected
     for old, new in (("counters[pos] += 1", "counters[pos] += 2"),
+                     ("-(-max(network.wires, p_from(modulus), ell) // s)", "network.wires // s"),
+                     ("size_constant=size_constant, budget=budget", "size_constant=s, budget=budget"),
                      ("total += row[-1]", "total += row[0]"),
                      ("tuple(row[0] for row", "tuple(row[-1] for row"),
                      ("index |= bit << j", "index |= bit << (j+1)"),

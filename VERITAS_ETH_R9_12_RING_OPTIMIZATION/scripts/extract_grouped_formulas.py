@@ -171,6 +171,10 @@ heavy = sorted(v for v in range(n) if sum(1 for I in scope_sizes if v in I) > D_
     check("a = len(system)\nk_bound = max((len(m) for eq in system for m in eq), default=0)\n"
           "J = 1\nwhile J**4 < n:\n    J += 1\ntest_groups = _blocks(range(a),J)\n"
           "variable_groups = _blocks(free,J)", branch.body[1:7])
+    check("size_constant = max(1, -(-max(network.wires, p_from(modulus), ell) // s))\n"
+          "receipt = contract(network, s=s, precision=p_from(modulus), ell=ell, "
+          "size_constant=size_constant, budget=budget, event_sink=event_sink)",
+          branch.body[-2].body[2:4])
     check("accumulator = (0,) * ell", [branch.body[-3]])
     check("return sum(accumulator) % modulus, None", [branch.body[-1]])
     check("accumulator = tuple((x + y) % modulus for x, y in zip(accumulator, "

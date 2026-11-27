@@ -303,6 +303,12 @@ large-size packing premises, derives the per-call arity, and bounds modular
 recovery storage. See [the executable contraction plan](EXECUTABLE_CONTRACTION_PLAN.md)
 for the theorem statements and remaining work on the full trace and heap.
 
+The packet evaluator now streams multiset permutations for the requested
+coefficient. The cost proofs give exact histogram counts, polynomial
+Hermite weight widths, a charge per child request, and a family bound for
+grouped CNF networks. The local bit-cost premise and the scope of each
+theorem are detailed in [Packet entries and recursive contraction cost](PACKET_ENTRY_AND_CONTRACTION_COST.md).
+
 ## Reproduction
 
 The source archive contains the pinned Lean project, the manuscript, the Python

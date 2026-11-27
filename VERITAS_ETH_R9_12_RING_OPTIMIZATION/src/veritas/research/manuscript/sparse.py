@@ -8,14 +8,12 @@ the indexed-wire networks. These are exact integer computations; the lemma's
 n>=20 and asymptotic hypotheses gate the claimed bound, not the algebra.
 """
 from dataclasses import dataclass
-from functools import lru_cache
 from itertools import product
 from math import comb
 
 
-@lru_cache(maxsize=None)
 def comb_cached(n, d):
-    """Memoized binomial for repeated rank/unrank and width lookups."""
+    """Exact rank/unrank binomial. Each result belongs to the calling computation."""
     return comb(n, d)
 
 from .parameters import natural

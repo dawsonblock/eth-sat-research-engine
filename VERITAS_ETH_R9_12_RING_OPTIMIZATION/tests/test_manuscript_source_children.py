@@ -77,13 +77,12 @@ def test_child_layout_and_entry_extraction_reject_semantic_changes(monkeypatch):
     with pytest.raises(ValueError):
         layout["render"](wires, source.replace("for e in vertex.ports),vertex.tensor",
                                                 "for e in reversed(vertex.ports)),vertex.tensor"))
-    changed = source.replace("counts[choice-1]+=1", "counts[choice]+=1")
-    try:
-        generated = packet["translate"](changed)
-    except ValueError:
-        pass
-    else:
-        assert generated != packet["OUTPUT"].read_text()
+    for old, new in (("word[pivot] >= word[pivot + 1]", "word[pivot] > word[pivot + 1]"),
+                     ("left += 1", "left += 2"),
+                     ("_histogram_words(len(self.rows), wanted)", "_histogram_words(len(self.rows), ())")):
+        assert old in source
+        with pytest.raises(ValueError, match="control flow"):
+            packet["translate"](source.replace(old, new))
     with pytest.raises(ValueError):
         iterator["check_point_traversal"](source.replace("for group in range(layout.r):",
                                                         "for group in range(layout.r-1):"))

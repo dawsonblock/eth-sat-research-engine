@@ -1,10 +1,37 @@
 """Implicit packet entries and sequential children of eq:tensor-recursion-identity."""
 from dataclasses import dataclass
-from itertools import product
 from .cauchy import Kernel
 from .child_wires import child_wire_ids
 from .model import Network,Vertex
 from .source_moment import source_moment
+
+
+def _histogram_words(rows, powers):
+    """Yield row choices with these positive-tag counts, in lexicographic order."""
+    constants = rows - sum(powers)
+    if constants < 0:
+        return
+    word = [0] * constants
+    for symbol, count in enumerate(powers, start=1):
+        word.extend([symbol] * count)
+    while True:
+        yield tuple(word)
+        # The descending suffix is maximal. Increase the preceding digit by
+        # the least possible amount, then start its suffix at the minimum.
+        pivot = rows - 2
+        while pivot >= 0 and word[pivot] >= word[pivot + 1]:
+            pivot -= 1
+        if pivot < 0:
+            return
+        successor = rows - 1
+        while word[successor] <= word[pivot]:
+            successor -= 1
+        word[pivot], word[successor] = word[successor], word[pivot]
+        left, right = pivot + 1, rows - 1
+        while left < right:
+            word[left], word[right] = word[right], word[left]
+            left += 1
+            right -= 1
 
 
 @dataclass(frozen=True)
@@ -56,13 +83,8 @@ class PacketTensor:
                 row.append(coefficient if bit else r.scalar_neg(coefficient))
             factors.append(row)
         wanted=tuple(power for _,power in targeted);coefficient=r.zero_scalar
-        # Expand one choice per affine row factor, with only a choice vector
-        # and exponent counter live. No coefficient-support dictionary grows.
-        for choices in product(range(len(targeted)+1),repeat=len(self.rows)):
-            r.budget.tick();counts=[0]*len(targeted)
-            for choice in choices:
-                if choice:counts[choice-1]+=1
-            if tuple(counts)!=wanted:continue
+        for choices in _histogram_words(len(self.rows), wanted):
+            r.budget.tick()
             term=r.one_scalar
             for row,choice in zip(factors,choices):term=r.scalar_mul(term,row[choice])
             coefficient=r.scalar_add(coefficient,term)

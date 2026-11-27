@@ -102,3 +102,9 @@ import ModeCount.SparseInsertions
 import ModeCount.SparseReachableAdmission
 import ModeCount.SparseTreeSize
 import ModeCount.RecoveryTraversalCost
+import ModeCount.HistogramWords
+import ModeCount.GridWeightSize
+import ModeCount.ChildRequestCharge
+import ModeCount.GroupedWireBudget
+import ModeCount.ScheduledWeightWidth
+import ModeCount.SparseFamilyScale
