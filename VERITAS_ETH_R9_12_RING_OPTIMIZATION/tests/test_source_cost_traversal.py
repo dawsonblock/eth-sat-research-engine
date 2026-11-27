@@ -15,6 +15,10 @@ def test_source_request_extent_and_control(monkeypatch):
         ("recovery", "range(degree+1)", "range(degree)"),
         ("parameters", "range(-L, L)", "range(-L+1, L)"),
         ("children", "range(layout.r)", "range(layout.r-1)"),
+        ("executor", "if split_policy is not None and experiment is None:",
+                     "if split_policy is not None and experiment is not None:"),
+        ("executor", "budget=budget,strong_weights=strong_weights)",
+                     "budget=budget,strong_weights=strong_weights,split_policy=True)"),
         ("packing", "*,r=64,", "*,r=32,"),
     ):
         assert before in sources[module]

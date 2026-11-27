@@ -136,6 +136,12 @@ def test_field_and_planning_limits():
     assert proposed(experiment=replace(EXPERIMENT, a=5, u=5))['status'] == 'SPLIT_REJECTED'
 
 
+def test_manuscript_entry_excludes_the_adaptive_policy():
+    from veritas.research.manuscript.executor import _contract
+    with pytest.raises(ValueError, match='explicit finite experiment'):
+        _contract(multigraph(), s=4, precision=2, split_policy=SplitPolicy(1000))
+
+
 def test_cli_dimacs_preflight_and_trivial_formula(tmp_path, capsys):
     inp = tmp_path/'input.cnf'
     args = ['preflight-scaled','--dimacs',str(inp),'--a','1','--u','1','--radix','4',

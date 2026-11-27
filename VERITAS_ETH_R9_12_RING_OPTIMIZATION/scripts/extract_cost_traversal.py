@@ -18,7 +18,10 @@ REVIEWED = {
     "interpolate_values": "325b7927d2d66d323988e42a0d1ca2ba5031f4503ae3e0ade5759883961b0ec2",
     "point_contraction": "06a3687857b52e91f76d95ad99d856bfe8afc029cc609a064bb57d900b05f17f",
     "hermite_nodes": "e12d2a57cf15f3762d64fc313df218e88d98f92dc1bc854de527aa8ad15575a4",
-    "_contract": "8b38872545556d85bf6fa1c0deabdf34af82390957541a6dbaaca44fbe4d2fef",
+    # The public manuscript entry supplies no experiment or adaptive policy.
+    # Only the scaled branch can reserve or refuse an adaptive split.
+    "contract": "ee93f60d8ce80cf34ae39d33d73b1493bec2c4441ace3f1959ca10fcf59a896b",
+    "_contract": "59f9f35de83fd6d90452334f1848aee45ca0e272f5ee1ce31b3ef4b26f143260",
     "construct": "efc57e46854554c59ab37d59d1cf5fa604d59df041f881d5ce1bc788391d107a",
 }
 
@@ -35,7 +38,7 @@ def translate(sources):
     data = {}
     for file, name in (("recovery", "recover"), ("recovery", "interpolate_values"),
                        ("children", "point_contraction"), ("parameters", "hermite_nodes"),
-                       ("executor", "_contract"), ("packing", "construct")):
+                       ("executor", "contract"), ("executor", "_contract"), ("packing", "construct")):
         node = function(sources, file, name)
         data[name] = node
         digest = hashlib.sha256(ast.dump(node).encode()).hexdigest()

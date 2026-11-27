@@ -30,6 +30,8 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
     """Shared traversal. Only contract_scaled supplies an explicit experiment."""
     if type(strong_weights) is not bool:
         raise ValueError('strong_weights must be Boolean')
+    if split_policy is not None and experiment is None:
+        raise ValueError('adaptive split policy requires an explicit finite experiment')
     budget=Budget(limits) if budget is None else budget
     try:
         if type(network) is not Network:raise TypeError('manuscript Network required')
