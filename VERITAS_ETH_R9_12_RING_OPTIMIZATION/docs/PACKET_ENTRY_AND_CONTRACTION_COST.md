@@ -29,10 +29,41 @@ arithmetic must also be charged in a bit-cost model.
 computing a coefficient of a power of a sum of indeterminates. It also proves
 that the sum over full histograms equals the packet coefficient for arbitrary
 row entries in a commutative semiring. The previous Cartesian sum remains a
-valid specification. The Python-to-Lean extraction gate fingerprints the
-successor and its call site together. The imperative successor argument above
-has been checked against Cartesian iteration on small words in Python.
-A machine-checked refinement of its mutable indices is still open.
+valid specification. The extractor lowers the reviewed Python loop guards,
+signed start
+indices, swap operands, and reversal interval to Lean. It checks the control
+flow and the tuple snapshot against the production implementation.
+
+In `HistogramIterator.lean`, `indexedNext_eq` proves that both index
+scans, the simultaneous exchange, and the inward-moving reversal implement
+the immediate lexicographic successor. The termination measure counts later
+permutations. It appears only in the proof. The source starts with sorted
+digits and emits a single empty word when there are zero rows and zero
+requested degree. A degree above the row count yields an empty trace.
+
+For any admissible request, `trace_multinomial` identifies the length of the
+source trace with its multinomial count. `affine_coefficient` identifies the
+sum of the emitted row products with the requested coefficient of the product
+of the affine rows over any commutative semiring. This identity also covers
+infeasible requests and additive cancellations.
+
+For `r` rows and `N` emitted words, the iterator and row-product loop use
+at most `(5r+2)N` counted operations. The count includes digit comparisons,
+pair exchanges, tuple slots copied, scalar multiplications and scalar
+additions. `scheduled_packet_work` places this count under the scheduled
+exponential allowance. During handoff the mutable word, the previous tuple
+and the new tuple together occupy at most `3r` digit slots.
+
+`HistogramProductCost.lean` follows the actual order of scalar operands
+through the row product. In the native register cost model the entire
+row-product and accumulation loop costs at most
+`N × (r × scalarBound(p,e) + addCharge(p,e))` for coefficient precision
+`p` and extension degree `e`. For positive targeted powers whose sum fits the rows,
+`affine_table_payload` bounds the affine table by `e × r × (r+1) × p`
+coefficient payload bits. Building that table, computing the source factor,
+the final multiplication, Python/native conversion, allocations, and budget
+callbacks still require separate work charges. The extraction scripts and their translation
+of Python built-ins are part of the trusted boundary.
 
 ## Bit widths and time
 
@@ -88,8 +119,9 @@ test dependencies.
 
 ```sh
 python3 scripts/extract_entry.py
+python3 scripts/extract_histogram_step.py
 python3 scripts/extract_grouped_formulas.py
-PYTHONPATH=src python3 -m pytest -q tests/test_manuscript_histogram_words.py tests/test_manuscript_source_children.py tests/test_grouped_formula_extraction.py
+PYTHONPATH=src python3 -m pytest -q tests/test_histogram_step_extraction.py tests/test_manuscript_histogram_words.py tests/test_manuscript_source_children.py tests/test_grouped_formula_extraction.py
 bash scripts/check_mode_count_lean.sh
 python3 scripts/export_contraction_proofs.py --output-dir /tmp/veritas-independent-proof-export
 ```

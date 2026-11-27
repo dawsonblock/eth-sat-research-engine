@@ -108,3 +108,5 @@ import ModeCount.ChildRequestCharge
 import ModeCount.GroupedWireBudget
 import ModeCount.ScheduledWeightWidth
 import ModeCount.SparseFamilyScale
+import ModeCount.HistogramIteratorSum
+import ModeCount.HistogramProductCost
