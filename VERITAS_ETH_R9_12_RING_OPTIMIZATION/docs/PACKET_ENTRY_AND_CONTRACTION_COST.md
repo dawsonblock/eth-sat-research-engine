@@ -60,10 +60,72 @@ row-product and accumulation loop costs at most
 `N × (r × scalarBound(p,e) + addCharge(p,e))` for coefficient precision
 `p` and extension degree `e`. For positive targeted powers whose sum fits the rows,
 `affine_table_payload` bounds the affine table by `e × r × (r+1) × p`
-coefficient payload bits. Building that table, computing the source factor,
-the final multiplication, Python/native conversion, allocations, and budget
-callbacks still require separate work charges. The extraction scripts and their translation
-of Python built-ins are part of the trusted boundary.
+coefficient payload bits.
+The source-factor and affine-table arithmetic now have the composed bounds below.
+
+## Execution covered by the preparation proof
+
+Use the manuscript `contract` entry point with its ordinary mode domain, the
+source schedule, the C++ scalar multiplier, and `event_sink=None`. The
+totality target uses `Limits(max_work=None, max_seconds=None, max_items=None,
+max_integer_bits=None)`. Finite allowances can return an inconclusive result.
+The proof permits the original and stronger mode weights at legal crossings.
+The optional experimental packet kernel and its caches have a different
+allocation model.
+
+A root supplies finite ordered ports with identified wires, a fixed size
+constant, degree and dimension bounds checked by `contract`, and canonical
+base-ring entries at creation precision. For `OriginalTensor`, exactness
+and termination of the user-supplied callback, its working space and its
+entry-time bound are input contracts. The asymptotic target allows polynomial
+space and a polynomial description factor times exp(O(s^0.9)) entry work.
+Dense tables and clause and equality tensors use the built-in entry paths.
+The intended theorem uses a bit-cost machine with scalable indices. The ABI
+of an installed CPython binary imposes fixed object and index size limits.
+
+## Packet arithmetic at creation precision
+
+`PacketPreparationGeometry.creation_entry` constructs the histogram trace
+for the selected mode lists. Its returned scalar equals the requested
+coefficient of the product of affine rows times the product of the source
+moments. The Cauchy numerator uses every retained signed-grid root. The
+odd denominator word comes from the signed factorial derivative. The proof
+covers repeated port occurrences, empty lists, and the two early returns.
+`target_slot_bit` derives the crossing bit for a row and target tile of a
+directed packet. `computed_weight` proves divisibility of the computed mode
+by the stronger power of two at these crossings.
+
+The crossing denominator is one modulo two in the extension ring. With
+initial inverse one, each Newton update squares the residual. Exactly
+`(p-1).bit_length()` rounds suffice in characteristic dividing 2^p,
+including zero rounds at precision one. In the source moment, square and
+multiply masks each product at creation precision. The masked power equals
+ordinary modular exponentiation. Its unreduced product uses at most 2p bits.
+
+`PreparationCost.work_bound` adds the packet mode-index scan, integer source
+moments, Cauchy evaluation, source powers, table signs, histogram digit
+traversal, native product loop, and final scalar multiplication in the stated
+register model. It charges the scan on an infeasible target and all sourced
+moments before the zero-source exit. With N emitted words the bound is
+`fixedWork + N × perWord`. The latter includes r scalar products, a scalar
+addition, and a digit-operation allowance per word. `scheduled_work` applies
+the packet-width theorem to N. The combined theorem
+`PreparedEntry.coefficient_and_work` uses the same generated histogram,
+source-zero decision, and row table for both the value and its work ledger. `scanned_digit` proves that the active packet lookup
+lands inside the emitted exponent vector and that its digit and exponent each
+fit the creation-precision bit length. The index and elementary integer-operation
+prices are explicit inputs. `feasible_build_peak` bounds the accumulating
+table, including a partially filled row, by e r(r+1)p bits plus scalar scratch.
+`derivative_width` bounds the magnitude of the unreduced kernel denominator.
+
+The runtime-to-Lean boundary includes the reviewed AST extractors, the choice
+of mode lists, interpretation of the scalar register representation, and the
+external integer and allocation semantics. Whole-entry bit pricing still has
+to cover kernel initialization (factorials and the modular odd inverse), slot
+and valuation guards, conversion and embedding, allocation, and budget
+bookkeeping. Peak space for the interpreter and native conversion buffers
+also remains open. The whole-program execution and cost premises and the
+fixed-density counting corollary still require refinement.
 
 ## Bit widths and time
 
@@ -120,8 +182,9 @@ test dependencies.
 ```sh
 python3 scripts/extract_entry.py
 python3 scripts/extract_histogram_step.py
+python3 scripts/extract_packet_preparation.py
 python3 scripts/extract_grouped_formulas.py
-PYTHONPATH=src python3 -m pytest -q tests/test_histogram_step_extraction.py tests/test_manuscript_histogram_words.py tests/test_manuscript_source_children.py tests/test_grouped_formula_extraction.py
+PYTHONPATH=src python3 -m pytest -q tests/test_manuscript_packet_preparation.py tests/test_histogram_step_extraction.py tests/test_manuscript_histogram_words.py tests/test_manuscript_source_children.py tests/test_grouped_formula_extraction.py
 bash scripts/check_mode_count_lean.sh
 python3 scripts/export_contraction_proofs.py --output-dir /tmp/veritas-independent-proof-export
 ```

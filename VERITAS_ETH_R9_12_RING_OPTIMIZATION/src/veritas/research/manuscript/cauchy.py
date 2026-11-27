@@ -22,6 +22,17 @@ class Point:
     def coordinate(self):return (abs(self.t)&-abs(self.t)).bit_length()-1
 
 
+def _crossing_inverse(ring, unit):
+    """Invert a crossing denominator congruent to one modulo two."""
+    out = ring.one_scalar
+    two = ring.scalar(2)
+    for _ in range((ring.p - 1).bit_length()):
+        out = ring.scalar_mul(out, ring.scalar_sub(two, ring.scalar_mul(unit, out)))
+    if ring.scalar_mul(unit, out) != ring.one_scalar:
+        raise ArithmeticError('crossing denominator inverse failed')
+    return out
+
+
 class Kernel:
     def __init__(self,point,ring):
         if (point.precision,point.f,point.ell)!=(ring.p,ring.f,ring.ell):raise ValueError('point ring mismatch')
@@ -73,7 +84,7 @@ class Kernel:
         v=(abs(d)&-abs(d)).bit_length()-1
         if v>i:raise ValueError('row does not cross the specified tile')
         unit=self._normalized_factor(d, v)
-        ratio=r.scalar_mul(r.scalar(1 << (i+1-v)),r.inverse(unit))
+        ratio=r.scalar_mul(r.scalar(1 << (i+1-v)),_crossing_inverse(r, unit))
         value=r.scalar_mul(self.value(x,y0),r.scalar_pow(ratio,b))
         crossing_weight = q.L.bit_length() - i + b
         if r.valuation(value)<min(r.p,crossing_weight):raise ArithmeticError('mode valuation bound failed')

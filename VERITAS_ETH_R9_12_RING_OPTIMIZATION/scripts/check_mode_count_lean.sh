@@ -17,6 +17,7 @@ python3 ../scripts/extract_child_layout.py
 python3 ../scripts/extract_entry.py
 python3 ../scripts/extract_histogram_step.py
 python3 ../scripts/extract_entry_kernel.py
+python3 ../scripts/extract_packet_preparation.py
 python3 ../scripts/extract_cnf_chain.py
 python3 ../scripts/extract_cnf_recovery.py
 python3 ../scripts/extract_sparse_dispatch.py
@@ -37,7 +38,7 @@ from pathlib import Path
 
 raw = sys.stdin.read()
 expected = re.findall(r"^#print axioms (\S+)$", Path("Axioms.lean").read_text(), re.M)
-if len(expected) != 576 or len(set(expected)) != len(expected):
+if len(expected) != 604 or len(set(expected)) != len(expected):
     sys.exit("unexpected Axioms.lean inventory")
 pattern = r"^\x27([^\x27\n]+)\x27 (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)$"
 found = re.findall(pattern, raw, re.M)

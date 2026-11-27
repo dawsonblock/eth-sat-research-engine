@@ -31,7 +31,7 @@ def translate(source):
     exprs = (
         ("factor", methods["_normalized_factor"].body[-1].value, "(odd scale z : R)",
          {"ring.scalar(difference // (1 << valuation))": "odd", "ring.scalar(scale)": "scale", "self.point.zeta": "z"}),
-        ("ratio", values["ratio"], "(step inv : R)", {"r.scalar(1 << i + 1 - v)": "step", "r.inverse(unit)": "inv"}),
+        ("ratio", values["ratio"], "(step inv : R)", {"r.scalar(1 << i + 1 - v)": "step", "_crossing_inverse(r, unit)": "inv"}),
         ("mode", values["value"], "(base ratio : R) (b : ℕ)", {"self.value(x, y0)": "base", "ratio": "ratio", "b": "b"}),
     )
     defs = [f"def {name} {{R : Type*}} [CommRing R] {args} : R := {term(node, leaves)}" for name,node,args,leaves in exprs]

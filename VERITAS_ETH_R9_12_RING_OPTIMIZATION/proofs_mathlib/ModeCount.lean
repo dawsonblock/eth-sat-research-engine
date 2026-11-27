@@ -110,3 +110,6 @@ import ModeCount.ScheduledWeightWidth
 import ModeCount.SparseFamilyScale
 import ModeCount.HistogramIteratorSum
 import ModeCount.HistogramProductCost
+import ModeCount.PacketPreparationGeometry
+import ModeCount.PacketPreparationCost
+import ModeCount.PreparedEntry
