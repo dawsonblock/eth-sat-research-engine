@@ -24,8 +24,6 @@ def validate_layout(network, layout, point, budget):
     This establishes layout validity, not optimality of its label construction.
     """
     natural(layout.a, 'label width', 1)
-    natural(layout.r, 'radix', 2)
-    natural(layout.padded_height, 'padded height', 1)
     natural(point.precision, 'point precision', 1)
     natural(point.ell, 'jet length', 1)
     if type(point.zeta) is not tuple:
@@ -33,6 +31,15 @@ def validate_layout(network, layout, point, budget):
     budget.bits(layout.a + 1, 'packet width')
     if point.L != layout.L or not 0 <= point.coordinate < layout.a:
         raise SupportCertificateError('point and layout geometry differ')
+    validate_packet_inventory(network, layout, budget)
+
+
+def validate_packet_inventory(network, layout, budget):
+    """Replay the ordered addresses, padding and port coverage without evaluating a point."""
+    natural(layout.a, 'label width', 1)
+    natural(layout.r, 'radix', 2)
+    natural(layout.padded_height, 'padded height', 1)
+    budget.bits(layout.a + 1, 'packet width')
     H = layout.padded_height
     if H % layout.L:
         raise SupportCertificateError('padding must be a positive multiple of L')

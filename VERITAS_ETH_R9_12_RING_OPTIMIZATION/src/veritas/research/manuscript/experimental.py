@@ -13,6 +13,7 @@ from .executor import _contract
 from .packing import construct, Layout, Packet
 from .parameters import natural
 from .resources import Budget,Limits,ResourceLimit
+from .layout_preflight import SplitPolicy
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,9 @@ class ScaledExperiment:
     def layout(self,network,budget):
         layout=construct(network,self.a,network.maximum_degree,budget,
                          r=self.radix,require_bounds=False)
+        return self.shift_columns(network, layout, budget)
+
+    def shift_columns(self,network,layout,budget):
         if not self.column_shift:return layout
         # A fixed alphabet permutation retains class loads and padding. It
         # makes the one-wire fixture cross groups instead of taking only a
@@ -76,18 +80,20 @@ class ScaledExperiment:
 
 
 def contract_scaled(network,*,precision,ell=1,experiment=ScaledExperiment(),
-                    limits=Limits(),event_sink=None,budget=None):
+                    limits=Limits(),event_sink=None,budget=None,split_policy=None):
     """Run finite recursive control flow, with no source/theorem qualification."""
     if type(experiment) is not ScaledExperiment:
         raise TypeError('explicit ScaledExperiment required')
+    if split_policy is not None and type(split_policy) is not SplitPolicy:
+        raise TypeError('split_policy must be a SplitPolicy')
     # The square ensures ceil(s**0.9) covers the input degree. This is a
     # finite admission parameter, not a manuscript size or complexity claim.
     s=max(2,network.wires,precision,ell,network.maximum_degree**2)
     return _contract(network,s=s,precision=precision,ell=ell,limits=limits,
-                     event_sink=event_sink,experiment=experiment,budget=budget)
+                     event_sink=event_sink,experiment=experiment,budget=budget,split_policy=split_policy)
 
 
-def count_scaled_cnf(formula,*,experiment,ell=1,limits=Limits(),budget=None,event_sink=None):
+def count_scaled_cnf(formula,*,experiment,ell=1,limits=Limits(),budget=None,event_sink=None,split_policy=None):
     """Explicit finite recursion on the shared CNF encoding, never a fallback.
 
     Precision n+1 makes count recovery unambiguous. The finite admission size
@@ -128,7 +134,7 @@ def count_scaled_cnf(formula,*,experiment,ell=1,limits=Limits(),budget=None,even
                             wires=encoded.network.wires,unused_variables=encoded.unused,
                             precision=encoded.precision,vertices=vertices))
         receipt=contract_scaled(encoded.network,precision=encoded.precision,ell=ell,
-            experiment=experiment,limits=limits,budget=budget,event_sink=event_sink)
+            experiment=experiment,limits=limits,budget=budget,event_sink=event_sink,split_policy=split_policy)
         # Nontrivial normalized clauses have literals, so encode produces at
         # least two wires. A leaf or any other receipt is never promoted.
         expected='PASS_EXPERIMENTAL_CERTIFIED_RECURSION' if experiment.certified_support else 'PASS_EXPERIMENTAL_SCALED_RECURSION'
@@ -143,7 +149,7 @@ def count_scaled_cnf(formula,*,experiment,ell=1,limits=Limits(),budget=None,even
                     encoding='CLAUSE_EQUALITY_TREE_SUBDIVISION',encoded_wires=encoded.network.wires,
                     precision=encoded.precision,ell=ell,unused_variables=encoded.unused,
                     extension_degree=receipt['parameters']['extension_degree'],
-                    finite_parameters=receipt['parameters'],experimental_scaling=experiment.description(),
+                    finite_parameters=receipt['parameters'],experimental_scaling=receipt['experimental_scaling'],
                     full_formal_domain_enumerated=not experiment.certified_support,
                     budget_policy='SHARED_ENCODING_AND_CONTRACTION',ledger=budget.report(),**flags)
     except ResourceLimit as exc:

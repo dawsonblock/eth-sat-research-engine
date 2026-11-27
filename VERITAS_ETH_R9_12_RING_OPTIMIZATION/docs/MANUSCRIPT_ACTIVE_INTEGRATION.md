@@ -429,3 +429,45 @@ and checks the degree maxima by composition search, not the producer knapsack.
 These are explicit finite direct-branch results, not new recursive evidence,
 normal-budget results, a general speed guarantee or an asymptotic claim. For
 large free-variable sets the direct branch can still exhaust its budget.
+
+## Planning a finite recursive split
+
+Run the layout checker on a DIMACS file or a clause list before evaluating tensor entries.
+
+```sh
+veritas-manuscript preflight-scaled --n 2 --clauses-json '[[1,2]]' \
+  --a 1 --u 1 --radix 4 --column-shift auto --active-depth 1 \
+  --mode-policy certified --shrink-divisor 2 --max-child-calls 1664
+```
+
+The checker verifies the padded packet addresses and counts endpoints by label at
+each active coordinate. A wire contributes once at each end, including parallel
+wires. Every child must have strictly fewer wires than its parent and at most
+the parent wire count divided by the requested divisor. Automatic rotation
+checks all column shifts of one packing and selects the admitted shift with
+the smallest request bound. Ties favor the smallest largest child and then the
+lowest shift. A numeric shift checks that candidate alone.
+
+For a group with C eligible channels and total degree at most d, the number of
+exponent vectors is at most binom(C+d,d). The full mode policy uses degree at
+most p−1 for the whole vector at node precision p. The certified policy also
+uses the source tiles and the row capacity of each target group. Multiplying
+the bounds over these groups safely drops the shared precision constraint.
+For each valuation the checker multiplies this tuple bound by the number of
+signed nodes, the number of interpolation points per node and the radix. The
+sum bounds immediate child requests. When the integer exceeds both the call
+ceiling and 128 bits, the JSON uses null for the expanded number and retains
+its expression as request_multiplier times the product of binomial_factors
+raised to their copies, summed over levels. A rejected upper bound can
+overestimate the actual work.
+
+Use the same options with `count-scaled` to enforce the decision. The
+selected root rotation is used throughout the run. Every active descendant
+must pass its own check and reserves its upper bound from the same call
+allowance. Refusals return an inconclusive status without a numerical result.
+Existing operation, time and allocation limits still apply. For the example
+above, the four child sizes are [2,2,2,2] at shift 2. With
+`--max-work 100000000` the count is 3. The cheaper direct calculation can
+check this example independently. The gate bounds child requests for the
+finite schedule. Whole-run bit costs and peak live memory require separate
+proofs.

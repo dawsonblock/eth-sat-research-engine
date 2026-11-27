@@ -15,8 +15,8 @@ import argparse
 import json
 from pathlib import Path
 
-from .cnf import Formula, count, count_fixed_density, count_manuscript, parse_dimacs
-from .resources import Limits,ResourceLimit
+from .cnf import Formula, count, count_fixed_density, count_manuscript, encode, parse_dimacs
+from .resources import Budget,Limits,ResourceLimit
 
 
 def main(argv=None):
@@ -27,7 +27,8 @@ def main(argv=None):
             ('count-manuscript','Select the clause network or parity queries using the manuscript density threshold'),
             ('count-optimized','Count with exact distinct-parity-row and unused-variable reductions'),
             ('count-fixed-density','Use the equality-tree fixed-density branch; no complexity qualification'),
-            ('count-scaled','Explicit finite experimental CNF recursion; not the source schedule')):
+            ('count-scaled','Explicit finite experimental CNF recursion; not the source schedule'),
+            ('preflight-scaled','Check a candidate split without contracting any tensors')):
         run = sub.add_parser(command, help=help_text)
         src = run.add_mutually_exclusive_group(required=True)
         src.add_argument('--dimacs', type=Path)
@@ -39,15 +40,23 @@ def main(argv=None):
         run.add_argument('--max-seconds', type=int, default=300)
         if command=='count-fixed-density':
             run.add_argument('--max-density', type=int, help='require at most D clauses per declared variable before normalization', metavar='D')
-        if command=='count-scaled':
-            for name in ('a','u','radix','active-depth','column-shift'):
+        if command in ('count-scaled', 'preflight-scaled'):
+            for name in ('a','u','radix','active-depth'):
                 run.add_argument('--'+name,type=int,required=True)
+            run.add_argument('--column-shift', required=True, help='Column label rotation, or auto to check every root rotation')
             run.add_argument('--mode-policy',choices=('full','certified'),required=True)
+            run.add_argument('--max-child-calls', type=int, required=command=='preflight-scaled',
+                             help='Reserve an upper bound on immediate requests at each split, from one run-wide ceiling')
+            run.add_argument('--shrink-divisor', type=int,
+                             help='Require child wires <= parent wires / divisor, and strict shrinkage (default 1)')
     args = parser.parse_args(argv)
     try:
         limits = Limits(max_work=args.max_work, max_seconds=args.max_seconds)
+        budget = Budget(limits)
         if args.dimacs:
-            formula = parse_dimacs(args.dimacs.read_text())
+            metered = args.command == 'preflight-scaled' or (
+                args.command == 'count-scaled' and args.max_child_calls is not None)
+            formula = parse_dimacs(args.dimacs.read_text(), budget if metered else None)
         else:
             parsed=json.loads(args.clauses_json)
             if type(parsed) is not list or any(type(c) is not list for c in parsed):
@@ -64,14 +73,34 @@ def main(argv=None):
             result=count_manuscript(formula, limits=limits)
         elif args.command=='count-fixed-density':
             result=count_fixed_density(formula, limits=limits, max_density=args.max_density)
-        elif args.command=='count-scaled':
+        elif args.command in ('count-scaled','preflight-scaled'):
             from .experimental import ScaledExperiment,count_scaled_cnf
+            from .layout_preflight import SplitPolicy, preflight_scaled
+            auto_shift = args.column_shift == 'auto'
             experiment=ScaledExperiment(a=args.a,u=args.u,radix=args.radix,
-                active_depth=args.active_depth,column_shift=args.column_shift,
+                active_depth=args.active_depth,column_shift=0 if auto_shift else int(args.column_shift),
                 certified_support=args.mode_policy=='certified')
-            result=count_scaled_cnf(formula,experiment=experiment,limits=limits)
+            policy = None
+            if args.max_child_calls is not None:
+                policy = SplitPolicy(args.max_child_calls, 1 if args.shrink_divisor is None else args.shrink_divisor, auto_shift)
+            elif args.shrink_divisor is not None or auto_shift:
+                raise ValueError('automatic rotation and shrink controls require --max-child-calls')
+            if args.command=='count-scaled':
+                result=count_scaled_cnf(formula,experiment=experiment,limits=limits,budget=budget,split_policy=policy)
+            else:
+                normalized = formula.normalize(budget)
+                if not normalized.clauses or () in normalized.clauses:
+                    result = dict(status='DIRECT_TRIVIAL_CNF', immediate_child_calls_upper_bound=0)
+                else:
+                    encoded = encode(normalized, budget)
+                    result = preflight_scaled(encoded.network, precision=encoded.precision, experiment=experiment,
+                                              policy=policy, budget=budget)
         else:result=count(formula,limits=limits)
-    except (ValueError,TypeError,OSError,ResourceLimit) as exc:
+    except ResourceLimit as exc:
+        if args.command != 'preflight-scaled':
+            parser.error(str(exc))
+        result = dict(status='INCONCLUSIVE_RESOURCE_LIMIT', reason=str(exc), ledger=budget.report())
+    except (ValueError,TypeError,OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, default=str))
 

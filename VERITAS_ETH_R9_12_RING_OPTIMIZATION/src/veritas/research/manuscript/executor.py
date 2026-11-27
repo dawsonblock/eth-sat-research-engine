@@ -16,6 +16,7 @@ from .cauchy import Point
 from .modes import Domain
 from .children import point_contraction
 from .recovery import recover
+from .layout_preflight import SplitRejected, plan_split
 
 
 def contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=None,
@@ -25,7 +26,7 @@ def contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=Non
 
 
 def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=None,
-              limits=Limits(),event_sink=None,budget=None,experiment=None,strong_weights=False):
+              limits=Limits(),event_sink=None,budget=None,experiment=None,strong_weights=False,split_policy=None):
     """Shared traversal. Only contract_scaled supplies an explicit experiment."""
     if type(strong_weights) is not bool:
         raise ValueError('strong_weights must be Boolean')
@@ -50,7 +51,10 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
         def emit(record):
             if event_sink is not None:event_sink(record)
 
+        remaining_calls = split_policy.max_child_calls if split_policy is not None else None
+
         def visit(graph,p,depth):
+            nonlocal remaining_calls, experiment
             budget.tick();budget.calls+=1;budget.max_depth=max(budget.max_depth,depth)
             if experiment is None and graph.wires*(8**depth)>size_constant*s:raise ArithmeticError('recursive size invariant failed')
             if experiment is None and graph.maximum_degree>schedule.delta:raise ArithmeticError('recursive degree invariant failed')
@@ -65,7 +69,17 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
                 return answer
             a,u=schedule.at(depth) if experiment is None else (experiment.a,experiment.u)
             if experiment is None and not schedule.active_preconditions(graph.wires,depth):raise ArithmeticError('active source preconditions failed')
-            layout=construct(graph,a,schedule.delta,budget) if experiment is None else experiment.layout(graph,budget)
+            if split_policy is not None:
+                if u > graph.wires:
+                    raise SplitRejected(dict(status='SPLIT_REJECTED', reasons=['u exceeds parent wire count'],
+                                             parent_wires=graph.wires, depth=depth))
+                experiment, layout, plan = plan_split(graph,experiment,p,schedule.extension_degree,
+                                                      split_policy,remaining_calls,budget,root=depth==0)
+                if plan['status'] != 'SPLIT_ADMITTED':
+                    raise SplitRejected(dict(plan, depth=depth))
+                remaining_calls -= plan['immediate_child_calls_upper_bound']
+            else:
+                layout=construct(graph,a,schedule.delta,budget) if experiment is None else experiment.layout(graph,budget)
             record=dict(kind='active',depth=depth,wires=graph.wires,precision=p,a=a,u=u,
                         padded_packets=len(layout.packets),leaf_threshold=schedule.leaf_wires,
                         experiment_scaled=experiment is not None)
@@ -107,6 +121,10 @@ def _contract(network,*,s,precision,ell=1,size_constant=1,defining_polynomial=No
                                     extension_degree=schedule.extension_degree,leaf_threshold=schedule.leaf_wires,
                                     degree_limit=schedule.delta),ledger=budget.report(),
                     source_qualified=False,executable_refinement_proven=False,complexity_proven=False)
+    except SplitRejected as exc:
+        return dict(status='INCONCLUSIVE_LAYOUT_PREFLIGHT', reason=str(exc), preflight=exc.report,
+                    ledger=budget.report(), source_qualified=False, executable_refinement_proven=False,
+                    complexity_proven=False)
     except ResourceLimit as exc:
         return dict(status='INCONCLUSIVE_RESOURCE_LIMIT',reason=str(exc),ledger=budget.report(),
                     source_qualified=False,executable_refinement_proven=False,complexity_proven=False,
